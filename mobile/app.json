@@ -30,10 +30,8 @@
         "backgroundColor": "#ffffff"
       },
       "package": "shop.brandyy.app",
-      "versionCode": 13,
-      "permissions": [
-        "android.permission.POST_NOTIFICATIONS"
-      ],
+      "versionCode": 14,
+      "permissions": ["android.permission.POST_NOTIFICATIONS"],
       "blockedPermissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
