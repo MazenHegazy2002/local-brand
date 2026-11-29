@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1085560415171",
+    "project_id": "brandyy-edec8",
+    "storage_bucket": "brandyy-edec8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1085560415171:android:c64d06d3ff16b53bc11376",
+        "android_client_info": {
+          "package_name": "shop.brandyy.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAtI-mySVRgjRkG2ZbbvWDDPp_6dlSYLOI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
