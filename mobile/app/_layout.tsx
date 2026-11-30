@@ -60,7 +60,7 @@ function PushNotifications() {
         projectId ? { projectId } : undefined
       );
       await api.post('/api/notifications/push-token', { token: data });
-    })().catch(() => {});
+    })().catch(err => console.warn('[push] register failed:', err?.message ?? err));
   }, [userId]);
 
   // Tapping a notification opens data.url (an in-app route), including from a cold start.

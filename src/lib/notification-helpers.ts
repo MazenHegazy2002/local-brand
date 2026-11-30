@@ -77,7 +77,9 @@ export async function pushToUser(
     const res = await fetch('https://exp.host/--/api/v2/push/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ to, title, body, sound: 'default', data: { url } }),
+      // High priority: order updates are time-sensitive, and Android may hold normal-priority FCM
+      // messages until a dozing phone wakes up.
+      body: JSON.stringify({ to, title, body, sound: 'default', priority: 'high', data: { url } }),
       signal: AbortSignal.timeout(10_000),
     });
     const ticket = res.ok ? (await res.json()).data : null;
