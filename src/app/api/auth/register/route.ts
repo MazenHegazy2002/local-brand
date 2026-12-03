@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
-import { registerSchema } from '@/lib/validation';
+import { isBlockedRegistrationEmail, registerSchema } from '@/lib/validation';
 import { sendEmail } from '@/lib/email';
 import { notifyAdminNewRegistration } from '@/lib/admin-registration-alerts';
 import { BCRYPT_COST } from '@/lib/constants';
@@ -34,6 +34,12 @@ export async function POST(req: NextRequest) {
     const { name, password, role } = validated.data;
     // Sign-in looks emails up in lowercase, so store them that way.
     const email = validated.data.email.toLowerCase().trim();
+    if (process.env.NODE_ENV !== 'test' && isBlockedRegistrationEmail(email)) {
+      return NextResponse.json(
+        { message: 'Please use a valid personal or business email address.' },
+        { status: 400 }
+      );
+    }
     const storeName: string = (body.storeName as string | undefined)?.trim() || `${name}'s Store`;
     const phone: string = (body.phone as string | undefined)?.trim() || '';
     const type: string = (body.type as string | undefined)?.trim() || 'INDIVIDUAL';

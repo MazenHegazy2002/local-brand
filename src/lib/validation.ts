@@ -15,6 +15,26 @@ export const uploadedImageUrl = z
 // AUTH SCHEMAS
 // ============================================
 
+export const BLOCKED_REGISTRATION_DOMAINS = [
+  'example.com',
+  'example.org',
+  'example.net',
+  'test.com',
+  'invalid',
+  'localhost',
+] as const;
+
+/** Rejects RFC-2606 / dummy test domains on public registration. */
+export function isBlockedRegistrationEmail(email: string): boolean {
+  const normalized = email.toLowerCase().trim();
+  const atIndex = normalized.lastIndexOf('@');
+  if (atIndex === -1) return false;
+  const domain = normalized.slice(atIndex + 1);
+  return BLOCKED_REGISTRATION_DOMAINS.some(
+    blocked => domain === blocked || domain.endsWith(`.${blocked}`)
+  );
+}
+
 export const registerSchema = z.object({
   name: z
     .string()

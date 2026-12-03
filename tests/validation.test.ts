@@ -35,6 +35,7 @@ import {
   productFilterSchema,
   adminCreateUserSchema,
   adminUpdateUserSchema,
+  isBlockedRegistrationEmail,
 } from '@/lib/validation';
 
 const VALID_UUID = '11111111-1111-1111-1111-111111111111';
@@ -576,5 +577,23 @@ describe('adminCreateUserSchema', () => {
         role: 'CO_ADMIN',
       }).role
     ).toBe('CO_ADMIN');
+  });
+});
+
+describe('isBlockedRegistrationEmail', () => {
+  it('blocks RFC-2606 and dummy test email domains (including subdomains)', () => {
+    expect(isBlockedRegistrationEmail('brandyy.qa.8dded81c76@example.com')).toBe(true);
+    expect(isBlockedRegistrationEmail('qa@sub.example.com')).toBe(true);
+    expect(isBlockedRegistrationEmail('QA@EXAMPLE.ORG')).toBe(true);
+    expect(isBlockedRegistrationEmail('user@example.net')).toBe(true);
+    expect(isBlockedRegistrationEmail('user@test.com')).toBe(true);
+    expect(isBlockedRegistrationEmail('user@mail.invalid')).toBe(true);
+    expect(isBlockedRegistrationEmail('user@localhost')).toBe(true);
+  });
+
+  it('allows legitimate email domains and lookalikes ending in example.com without a dot', () => {
+    expect(isBlockedRegistrationEmail('buyer@gmail.com')).toBe(false);
+    expect(isBlockedRegistrationEmail('mazen@brandyy.shop')).toBe(false);
+    expect(isBlockedRegistrationEmail('contact@myexample.com')).toBe(false);
   });
 });
