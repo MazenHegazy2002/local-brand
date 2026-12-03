@@ -2,8 +2,16 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getRequestUserId } from '@/lib/mobile-auth';
+import { normalizePhoneNumber } from '@/lib/phone-otp';
 
-const select = { name: true, email: true, phone: true, avatarUrl: true, emailVerified: true };
+const select = {
+  name: true,
+  email: true,
+  phone: true,
+  avatarUrl: true,
+  emailVerified: true,
+  phoneVerified: true,
+};
 
 // Same fields as the web dashboard's Settings tab (updateProfile server action).
 const profileSchema = z.object({
@@ -46,9 +54,45 @@ export async function PATCH(req: Request) {
     );
   }
   const { name, phone, avatarUrl } = parsed.data;
+  let normalizedPhone: string | null | undefined = undefined;
+  let resetPhoneVerification = false;
+
+  if (phone !== undefined) {
+    const trimmedPhone = phone?.trim() || '';
+    if (trimmedPhone) {
+      const parsedPhone = normalizePhoneNumber(trimmedPhone);
+      if (!parsedPhone) {
+        return NextResponse.json(
+          { message: 'Please enter a valid phone number (e.g. 010xxxxxxxx).' },
+          { status: 400 }
+        );
+      }
+      normalizedPhone = parsedPhone;
+    } else {
+      normalizedPhone = null;
+    }
+
+    if (typeof prisma.user.findUnique === 'function') {
+      const current = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { phone: true },
+      });
+      if (!current || current.phone !== normalizedPhone) {
+        resetPhoneVerification = true;
+      }
+    } else {
+      resetPhoneVerification = true;
+    }
+  }
+
   const user = await prisma.user.update({
     where: { id: userId },
-    data: { name, phone: phone || null, ...(avatarUrl !== undefined && { avatarUrl }) },
+    data: {
+      name,
+      ...(normalizedPhone !== undefined && { phone: normalizedPhone }),
+      ...(resetPhoneVerification && { phoneVerified: null }),
+      ...(avatarUrl !== undefined && { avatarUrl }),
+    },
     select,
   });
   return NextResponse.json({ user });

@@ -55,6 +55,12 @@ services:
       SENTRY_DSN: ${SENTRY_DSN}
       NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN}
       GEMINI_API_KEY: ${GEMINI_API_KEY}
+      WAHA_URL: ${WAHA_URL:-http://waha:3000}
+      WAHA_API_KEY: ${WAHA_API_KEY}
+      WAHA_SESSION: ${WAHA_SESSION:-default}
+      SMS_GATEWAY_URL: ${SMS_GATEWAY_URL}
+      SMS_GATEWAY_USERNAME: ${SMS_GATEWAY_USERNAME}
+      SMS_GATEWAY_PASSWORD: ${SMS_GATEWAY_PASSWORD}
 
     depends_on:
       db:
@@ -93,7 +99,22 @@ services:
       retries: 5
     restart: unless-stopped
 
+  waha:
+    image: devlikeapro/waha:latest
+    ports:
+      - "127.0.0.1:3005:3000"
+    environment:
+      WHATSAPP_DEFAULT_ENGINE: NOWEB
+      WAHA_API_KEY: ${WAHA_API_KEY}
+      WAHA_DASHBOARD_ENABLED: "true"
+      WAHA_DASHBOARD_USERNAME: admin
+      WAHA_DASHBOARD_PASSWORD: ${WAHA_API_KEY}
+    volumes:
+      - waha_sessions:/app/.sessions
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   redis_data:
   uploads_data:
+  waha_sessions:

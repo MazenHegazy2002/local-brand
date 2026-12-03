@@ -46,6 +46,13 @@ export default function RegisterPage() {
         throw new Error(data.message || 'Registration failed');
       }
 
+      if (data.pendingToken) {
+        router.push(
+          `/verify-phone?phone=${encodeURIComponent(data.phone || phone)}&email=${encodeURIComponent(email)}&vt=${encodeURIComponent(data.pendingToken)}&sent=${data.otpSent ? '1' : '0'}&ch=${encodeURIComponent(data.otpChannel || 'none')}`
+        );
+        return;
+      }
+
       setStep('check-email');
     } catch (error: unknown) {
       setError((error as Error).message);
@@ -252,17 +259,21 @@ export default function RegisterPage() {
 
             <div>
               <label className="block text-sm font-medium text-gray-700">
-                {tr('Phone Number (Optional)')}
+                {tr('Phone Number')} <span className="text-red-500">*</span>
               </label>
               <div className="mt-1">
                 <input
                   type="tel"
-                  placeholder="e.g. +20 100 123 4567"
+                  required
+                  placeholder="e.g. 010 1234 5678"
                   value={phone}
                   onChange={e => setPhone(e.target.value)}
                   className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-xl shadow-sm placeholder-gray-400 focus:outline-none focus:ring-[hsl(var(--ring))] focus:border-[hsl(var(--primary))] sm:text-sm"
                 />
               </div>
+              <p className="mt-1 text-xs text-gray-400">
+                {tr('We will send an activation code via WhatsApp or SMS.')}
+              </p>
             </div>
 
             <div>

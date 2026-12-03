@@ -18,6 +18,7 @@ export interface User {
   updatedAt: Date;
   deletedAt: Date | null;
   emailVerified: Date | null;
+  phoneVerified?: Date | string | null;
   orders?: Order[];
   addresses?: Address[];
   reviews?: Review[];

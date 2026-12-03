@@ -37,6 +37,7 @@ import MaintenanceTab from './_components/MaintenanceTab';
 import ShippingTab from './_components/ShippingTab';
 import BannersTab from './_components/BannersTab';
 import WhatsAppTab from './_components/WhatsAppTab';
+import WahaGatewayTab from './_components/WahaGatewayTab';
 import TrackerTab from './_components/TrackerTab';
 import WebhooksTab from './_components/WebhooksTab';
 import JobsTab from './_components/JobsTab';
@@ -674,6 +675,12 @@ export default function AdminOS() {
               icon={<WhatsAppIcon />}
             />
             <NavItem
+              active={activeTab === 'waha'}
+              onClick={() => setActiveTab('waha')}
+              label="WhatsApp Gateway"
+              icon={<WhatsAppIcon />}
+            />
+            <NavItem
               active={activeTab === 'mobile'}
               onClick={() => setActiveTab('mobile')}
               label="Mobile app"
@@ -828,6 +835,7 @@ export default function AdminOS() {
           {!isCoAdmin && activeTab === 'tracker' && <TrackerTab />}
           {!isCoAdmin && activeTab === 'affiliate' && <AffiliateTab />}
           {!isCoAdmin && activeTab === 'whatsapp' && <WhatsAppTab />}
+          {!isCoAdmin && activeTab === 'waha' && <WahaGatewayTab />}
           {!isCoAdmin && activeTab === 'mobile' && (
             <MobileAppTab onOpenSettings={() => setActiveTab('settings')} />
           )}
@@ -1018,6 +1026,7 @@ const TITLES: Record<string, string> = {
   tracker: 'Developer metrics & tracker',
   settings: 'System configuration',
   whatsapp: 'WhatsApp confirmation bot',
+  waha: 'WhatsApp & SMS OTP gateway',
   mobile: 'Mobile app control',
 };
 

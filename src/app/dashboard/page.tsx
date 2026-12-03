@@ -121,7 +121,11 @@ function CustomerDashboard() {
     const formData = new FormData(e.currentTarget as HTMLFormElement);
     const payload = Object.fromEntries(formData);
     try {
-      await updateProfile(payload);
+      const res = await updateProfile(payload);
+      if (res?.error) {
+        toast({ variant: 'error', title: tr('Update Failed'), description: res.error });
+        return;
+      }
       toast({
         variant: 'success',
         title: tr('Success'),
@@ -1588,12 +1592,31 @@ function SettingsTab({
           <label className="text-[11px] text-slate-400 uppercase font-bold block mb-1">
             {tr('Phone Number')}
           </label>
-          <input
-            name="phone"
-            defaultValue={user?.phone || ''}
-            className="input-profile"
-            placeholder={tr('+20 1XX XXX XXXX')}
-          />
+          <div className="flex items-center gap-2 flex-wrap">
+            <input
+              name="phone"
+              defaultValue={user?.phone || ''}
+              className="input-profile flex-1 min-w-[180px]"
+              placeholder={tr('+20 1XX XXX XXXX')}
+            />
+            {user?.phone && user?.phoneVerified ? (
+              <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs px-2.5 py-2.5 rounded-xl font-bold flex items-center gap-1">
+                {tr('✅ Verified')}
+              </span>
+            ) : (
+              <>
+                <span className="bg-amber-50 text-amber-800 border border-amber-200 text-xs px-2.5 py-2.5 rounded-xl font-bold flex items-center gap-1">
+                  {tr('⚠️ Not Verified')}
+                </span>
+                <Link
+                  href={`/verify-phone?mode=verify&phone=${encodeURIComponent(user?.phone || '')}&returnTo=${encodeURIComponent('/dashboard?tab=settings')}`}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-2.5 rounded-xl font-bold transition-colors shrink-0"
+                >
+                  {tr('Verify Phone Number')}
+                </Link>
+              </>
+            )}
+          </div>
         </div>
         <button
           disabled={isUpdating}

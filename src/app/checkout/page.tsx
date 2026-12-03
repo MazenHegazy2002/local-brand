@@ -262,7 +262,6 @@ function CheckoutPageInner() {
             setSelectedSavedAddressId(defaultAddr.id);
             setAddress({
               fullName: session.user?.name || '',
-              // @ts-expect-error - session.user type might not expose phone directly in NextAuth types
               phone: session.user?.phone || '',
               address: defaultAddr.street || '',
               city: defaultAddr.city || '',
@@ -273,7 +272,6 @@ function CheckoutPageInner() {
             setAddress(prev => ({
               ...prev,
               fullName: session.user?.name || '',
-              // @ts-expect-error - session.user type might not expose phone directly in NextAuth types
               phone: session.user?.phone || prev.phone,
             }));
           }

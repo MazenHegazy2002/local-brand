@@ -63,6 +63,7 @@ export async function getDashboardStats() {
           avatarUrl: true,
           loyaltyPoints: true,
           emailVerified: true,
+          phoneVerified: true,
         },
       });
 
@@ -1680,9 +1681,36 @@ export async function updateProfile(
     if (!userId) return { error: 'User not found' };
 
     const { avatar, avatarUrl, ...rest } = data;
-    const update: { name?: string; phone?: string; avatarUrl?: string | null } = { ...rest };
+    const update: {
+      name?: string;
+      phone?: string | null;
+      phoneVerified?: Date | null;
+      avatarUrl?: string | null;
+    } = { ...rest };
     if (avatarUrl !== undefined) update.avatarUrl = avatarUrl;
     else if (avatar !== undefined) update.avatarUrl = avatar;
+
+    if (rest.phone !== undefined) {
+      const trimmedPhone = rest.phone?.trim() || '';
+      if (trimmedPhone) {
+        const { normalizePhoneNumber } = await import('@/lib/phone-otp');
+        const normalized = normalizePhoneNumber(trimmedPhone);
+        if (!normalized) {
+          return { error: 'Please enter a valid phone number (e.g. 010xxxxxxxx).' };
+        }
+        update.phone = normalized;
+      } else {
+        update.phone = null;
+      }
+
+      const currentUser = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { phone: true },
+      });
+      if (!currentUser || currentUser.phone !== update.phone) {
+        update.phoneVerified = null;
+      }
+    }
 
     await prisma.user.update({
       where: { id: userId },

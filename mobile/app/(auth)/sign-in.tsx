@@ -30,11 +30,19 @@ export default function SignIn() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  // Set after sign-up (or an unverified sign-in): show the "check your email" step.
+  // Set after sign-up (or an unverified sign-in): show phone OTP + email fallback step.
   const [verifyEmail, setVerifyEmail] = useState('');
+  const [verifyPhone, setVerifyPhone] = useState('');
+  const [pendingToken, setPendingToken] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [sendingChannel, setSendingChannel] = useState<'whatsapp' | 'sms' | null>(null);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+  const [otpMsg, setOtpMsg] = useState('');
   const [resent, setResent] = useState(false);
   const { signIn, signInWithGoogle, signInWithApple } = useAuth();
   const [appleAvailable, setAppleAvailable] = useState(false);
@@ -43,6 +51,14 @@ export default function SignIn() {
       .then(setAppleAvailable)
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setOtpCooldown(prev => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [otpCooldown]);
   const [googleLoading, setGoogleLoading] = useState(false);
   const { t } = useT();
 
@@ -103,8 +119,8 @@ export default function SignIn() {
   }
 
   async function handleRegister() {
-    if (!name || !email || !password) {
-      showError(t('Please fill in all fields'));
+    if (!name || !email || !phone.trim() || !password) {
+      showError(t('Please fill in all fields including your phone number'));
       return;
     }
     setError('');
@@ -113,16 +129,91 @@ export default function SignIn() {
       const res = await fetch(`${BASE}/api/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email: email.trim(), password, role: 'BUYER' }),
+        body: JSON.stringify({
+          name,
+          email: email.trim(),
+          phone: phone.trim(),
+          password,
+          role: 'BUYER',
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message ?? t('Registration failed'));
       setResent(false);
+      setOtpCode('');
+      setPendingToken(data.pendingToken ?? '');
+      setVerifyPhone(data.phone ?? phone.trim());
+      setOtpCooldown(data.otpSent ? 60 : 0);
+      setOtpMsg(
+        data.otpSent
+          ? data.otpChannel === 'sms'
+            ? t('Activation code sent via SMS.')
+            : t('Activation code sent via WhatsApp.')
+          : ''
+      );
       setVerifyEmail(email.trim());
     } catch (e: unknown) {
       showError((e as Error).message ?? t('Registration failed'));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleSendOtp(channel: 'whatsapp' | 'sms') {
+    if (!verifyPhone.trim()) {
+      showError(t('Please enter your phone number'));
+      return;
+    }
+    setSendingChannel(channel);
+    setOtpMsg('');
+    try {
+      const res = await fetch(`${BASE}/api/auth/phone/send-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: verifyPhone.trim(),
+          channel,
+          ...(pendingToken ? { pendingToken } : {}),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message ?? t('Failed to send code'));
+      if (data.phone) setVerifyPhone(data.phone);
+      setOtpCooldown(60);
+      setOtpMsg(data.message ?? t('Code sent.'));
+    } catch (e: unknown) {
+      showError((e as Error).message ?? t('Failed to send code'));
+    } finally {
+      setSendingChannel(null);
+    }
+  }
+
+  async function handleVerifyOtp() {
+    if (otpCode.trim().length < 6) {
+      showError(t('Please enter the 6-digit code'));
+      return;
+    }
+    setVerifyingOtp(true);
+    try {
+      const res = await fetch(`${BASE}/api/auth/phone/verify-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: otpCode.trim(),
+          ...(pendingToken ? { pendingToken } : {}),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message ?? t('Verification failed'));
+      Alert.alert(t('Account activated'), t('Your phone is verified. You can sign in now.'));
+      setVerifyEmail('');
+      setPendingToken('');
+      setOtpCode('');
+      setTab('signin');
+    } catch (e: unknown) {
+      showError((e as Error).message ?? t('Verification failed'));
+    } finally {
+      setVerifyingOtp(false);
     }
   }
 
@@ -138,7 +229,7 @@ export default function SignIn() {
     return (
       <View style={styles.root}>
         <StatusBar barStyle="dark-content" />
-        <ScrollView contentContainerStyle={styles.inner}>
+        <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('Back')}
@@ -147,19 +238,103 @@ export default function SignIn() {
           >
             <ArrowLeft size={22} color={colors.ink} strokeWidth={2} />
           </Pressable>
-          <Text style={styles.heading}>{t('Check your email')}</Text>
+          <Text style={styles.heading}>{t('Activate account')}</Text>
           <Text style={styles.sub}>
-            {t('We sent a verification link to')} {verifyEmail}.{' '}
-            {t('Open it to activate your account, then sign in here.')}
+            {pendingToken
+              ? `${t('Enter the 6-digit code sent to')} ${verifyPhone}`
+              : `${t('We sent a verification link to')} ${verifyEmail}.`}
           </Text>
+
+          {pendingToken ? (
+            <>
+              <Text style={styles.label}>{t('Phone number')}</Text>
+              <TextInput
+                style={styles.input}
+                value={verifyPhone}
+                onChangeText={setVerifyPhone}
+                keyboardType="phone-pad"
+                placeholder="010 1234 5678"
+                placeholderTextColor={colors.placeholder}
+              />
+
+              <View style={[styles.socialRow, { marginBottom: 14 }]}>
+                <Pressable
+                  style={[
+                    styles.socialBtn,
+                    styles.socialBtnLight,
+                    otpCooldown > 0 && { opacity: 0.6 },
+                  ]}
+                  onPress={() => handleSendOtp('whatsapp')}
+                  disabled={sendingChannel !== null || otpCooldown > 0}
+                >
+                  <Text style={styles.socialTextDark}>
+                    {sendingChannel === 'whatsapp'
+                      ? t('Sending...')
+                      : otpCooldown > 0
+                        ? `${t('WhatsApp')} (${otpCooldown}s)`
+                        : t('Send via WhatsApp')}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.socialBtn,
+                    styles.socialBtnLight,
+                    otpCooldown > 0 && { opacity: 0.6 },
+                  ]}
+                  onPress={() => handleSendOtp('sms')}
+                  disabled={sendingChannel !== null || otpCooldown > 0}
+                >
+                  <Text style={styles.socialTextDark}>
+                    {sendingChannel === 'sms'
+                      ? t('Sending...')
+                      : otpCooldown > 0
+                        ? `${t('SMS')} (${otpCooldown}s)`
+                        : t('Send via SMS')}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {otpMsg ? <Text style={[styles.sub, { marginBottom: 12 }]}>{otpMsg}</Text> : null}
+
+              <Text style={styles.label}>{t('6-digit activation code')}</Text>
+              <TextInput
+                style={styles.input}
+                value={otpCode}
+                onChangeText={v => setOtpCode(v.replace(/\D/g, ''))}
+                keyboardType="number-pad"
+                maxLength={6}
+                placeholder="123456"
+                placeholderTextColor={colors.placeholder}
+              />
+
+              <Pressable
+                style={[styles.btnPrimary, verifyingOtp && { opacity: 0.7 }]}
+                onPress={handleVerifyOtp}
+                disabled={verifyingOtp}
+              >
+                {verifyingOtp ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.btnPrimaryText}>{t('Verify & Activate')}</Text>
+                )}
+              </Pressable>
+
+              <View style={styles.divider}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>{t('or verify via email')}</Text>
+                <View style={styles.dividerLine} />
+              </View>
+            </>
+          ) : null}
+
           <Pressable
-            style={styles.btnPrimary}
+            style={[styles.socialBtn, styles.socialBtnLight]}
             onPress={() => {
               setVerifyEmail('');
               setTab('signin');
             }}
           >
-            <Text style={styles.btnPrimaryText}>{t('I verified, sign in')}</Text>
+            <Text style={styles.socialTextDark}>{t('I verified via email, sign in')}</Text>
           </Pressable>
           <Pressable
             style={styles.resendRow}
@@ -169,7 +344,7 @@ export default function SignIn() {
             }}
           >
             <Text style={styles.forgotText}>
-              {resent ? t('Email sent again') : t("Didn't get it? Resend")}
+              {resent ? t('Email sent again') : t('Resend verification email')}
             </Text>
           </Pressable>
         </ScrollView>
@@ -229,6 +404,15 @@ export default function SignIn() {
               value={name}
               onChangeText={setName}
               autoCapitalize="words"
+            />
+            <Text style={styles.label}>{t('Phone number')}</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="010 1234 5678"
+              placeholderTextColor={colors.placeholder}
+              value={phone}
+              onChangeText={setPhone}
+              keyboardType="phone-pad"
             />
           </>
         )}

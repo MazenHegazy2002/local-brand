@@ -336,6 +336,25 @@ export async function proxy(req: NextRequest) {
   // Get user role from token
   const role = token.role || 'BUYER';
 
+  // New OAuth / social sign-in buyers must enter a phone number (and verify via WhatsApp/SMS or verified email fallback)
+  const allowedDuringPhoneSetup =
+    targetPathname.startsWith('/verify-phone') ||
+    targetPathname.startsWith('/verify-email') ||
+    targetPathname.startsWith('/api/auth') ||
+    targetPathname.startsWith('/api/user/profile') ||
+    targetPathname.startsWith('/api/tracker') ||
+    targetPathname.startsWith('/api/vitals') ||
+    targetPathname.startsWith('/login') ||
+    targetPathname.startsWith('/register');
+
+  if (role === 'BUYER' && token.needsPhoneSetup === true && !allowedDuringPhoneSetup) {
+    if (!targetPathname.startsWith('/api/')) {
+      return NextResponse.redirect(
+        new URL(isArabic ? '/ar/verify-phone' : '/verify-phone', req.url)
+      );
+    }
+  }
+
   // Affiliate Routes & Redirect Protection
   if (role === 'AFFILIATE') {
     // Block Affiliates from buyer dashboard, seller hub, admin OS, cart, checkout

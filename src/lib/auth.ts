@@ -5,6 +5,9 @@ declare module 'next-auth' {
     user: {
       id: string;
       role: string;
+      phone?: string | null;
+      phoneVerified?: boolean;
+      needsPhoneSetup?: boolean;
     } & DefaultSession['user'];
   }
 
@@ -18,6 +21,9 @@ declare module 'next-auth/jwt' {
   interface JWT {
     id: string;
     role: string;
+    phone?: string | null;
+    phoneVerified?: boolean;
+    needsPhoneSetup?: boolean;
   }
 }
 
@@ -172,8 +178,8 @@ export const authOptions: NextAuthOptions = {
             return null;
           }
 
-          // Enforce email verification for credentials logins
-          if (!user.emailVerified) {
+          // Enforce email or phone verification for credentials logins
+          if (!user.emailVerified && !user.phoneVerified) {
             throw new Error('Email not verified');
           }
 
@@ -284,30 +290,40 @@ export const authOptions: NextAuthOptions = {
       return true;
     },
     async jwt({ token, user }) {
+      const targetId = user?.id || (token?.id as string | undefined);
       if (user) {
         token.role = user.role;
         token.id = user.id;
-      } else if (token?.id) {
+      }
+      if (targetId) {
         try {
           const freshUser = await prisma.user.findUnique({
-            where: { id: token.id as string },
-            select: { role: true, affiliate: { select: { status: true } } },
+            where: { id: targetId },
+            select: {
+              role: true,
+              phone: true,
+              phoneVerified: true,
+              affiliate: { select: { status: true } },
+            },
           });
           if (freshUser) {
             let role = freshUser.role;
             if (freshUser.affiliate?.status === 'ACTIVE' && role !== 'AFFILIATE') {
               try {
                 await prisma.user.update({
-                  where: { id: token.id as string },
+                  where: { id: targetId },
                   data: { role: 'AFFILIATE' },
                 });
               } catch {}
               role = 'AFFILIATE';
             }
             token.role = role;
+            token.phone = freshUser.phone ?? null;
+            token.phoneVerified = Boolean(freshUser.phoneVerified);
+            token.needsPhoneSetup = role === 'BUYER' && !freshUser.phone;
           }
         } catch {
-          // Keep existing token role if DB query fails
+          // Keep existing token fields if DB query fails
         }
       }
       return token;
@@ -316,6 +332,9 @@ export const authOptions: NextAuthOptions = {
       if (session?.user) {
         session.user.role = token.role;
         session.user.id = token.id;
+        session.user.phone = token.phone ?? null;
+        session.user.phoneVerified = Boolean(token.phoneVerified);
+        session.user.needsPhoneSetup = Boolean(token.needsPhoneSetup);
       }
       return session;
     },

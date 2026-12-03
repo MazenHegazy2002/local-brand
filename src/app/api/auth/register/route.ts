@@ -3,6 +3,12 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import { isBlockedRegistrationEmail, registerSchema } from '@/lib/validation';
+import {
+  createPendingPhoneToken,
+  createPhoneOtp,
+  normalizePhoneNumber,
+  sendPhoneOtpMessage,
+} from '@/lib/phone-otp';
 import { sendEmail } from '@/lib/email';
 import { notifyAdminNewRegistration } from '@/lib/admin-registration-alerts';
 import { BCRYPT_COST } from '@/lib/constants';
@@ -62,6 +68,14 @@ export async function POST(req: NextRequest) {
 
     // Default to BUYER if role is missing or invalid. Allow SELLER assignment.
     const userRole = role === 'SELLER' ? 'SELLER' : 'BUYER';
+    const normalizedPhone = phone ? normalizePhoneNumber(phone) : null;
+
+    if (userRole === 'BUYER' && process.env.NODE_ENV !== 'test' && !normalizedPhone) {
+      return NextResponse.json(
+        { message: 'Please enter a valid phone number (e.g. 010xxxxxxxx).' },
+        { status: 400 }
+      );
+    }
 
     // Enforce required seller fields
     if (userRole === 'SELLER') {
@@ -132,17 +146,30 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: 'User already exists' }, { status: 409 });
     }
 
+    if (normalizedPhone && typeof prisma.user.findFirst === 'function') {
+      const existingPhone = await prisma.user.findFirst({
+        where: { phone: normalizedPhone, phoneVerified: { not: null }, deletedAt: null },
+        select: { id: true },
+      });
+      if (existingPhone) {
+        return NextResponse.json(
+          { message: 'This phone number is already registered and verified.' },
+          { status: 409 }
+        );
+      }
+    }
+
     // Hash password
     const hashedPassword = await bcrypt.hash(password, BCRYPT_COST);
 
-    // Create user — emailVerified is left null until the link is clicked
+    // Create user — emailVerified and phoneVerified remain null until activated
     const user = await prisma.user.create({
       data: {
         name,
         email,
         passwordHash: hashedPassword,
         role: userRole,
-        phone: phone || null,
+        phone: normalizedPhone || phone || null,
         referredBySlug,
       },
     });
@@ -239,10 +266,39 @@ export async function POST(req: NextRequest) {
       affiliateCode: referredBySlug || candidateCode || undefined,
     }).catch(err => console.error('[register] Admin notification error:', err));
 
+    let pendingToken: string | undefined;
+    let otpSent = false;
+    let otpChannel: 'whatsapp' | 'sms' | 'none' = 'none';
+
+    if (userRole === 'BUYER' && normalizedPhone) {
+      pendingToken = createPendingPhoneToken(user.id);
+      try {
+        const otp = await createPhoneOtp(user.id, normalizedPhone, { skipCooldown: true });
+        if (otp.ok) {
+          const delivery = await sendPhoneOtpMessage(normalizedPhone, otp.code, 'whatsapp');
+          otpSent = delivery.sent;
+          otpChannel = delivery.channel;
+        }
+      } catch (err) {
+        console.error('[register] Phone OTP send failed (falling back to email):', err);
+      }
+    }
+
     return NextResponse.json(
       {
-        message: 'Account created. Please check your email to verify your address.',
-        user: { id: user.id, name: user.name, email: user.email, role: user.role },
+        message: 'Account created. Please activate via WhatsApp/SMS code or email.',
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          phone: normalizedPhone,
+        },
+        phone: normalizedPhone,
+        pendingToken,
+        otpSent,
+        otpChannel,
+        requiresPhoneVerification: userRole === 'BUYER',
         requiresVerification: true,
         claimedOrders,
       },

@@ -29,6 +29,7 @@ interface Profile {
   phone: string | null;
   avatarUrl: string | null;
   emailVerified: string | null;
+  phoneVerified: string | null;
 }
 
 export default function EditProfile() {
@@ -47,6 +48,51 @@ export default function EditProfile() {
   const [avatar, setAvatar] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [showPhoneVerify, setShowPhoneVerify] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [sendingChannel, setSendingChannel] = useState<'whatsapp' | 'sms' | null>(null);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+
+  async function sendPhoneCode(channel: 'whatsapp' | 'sms') {
+    if (!phone.trim()) {
+      Alert.alert(t('Error'), t('Please enter your phone number first.'));
+      return;
+    }
+    setSendingChannel(channel);
+    try {
+      const res = await api.post<{ message?: string; sent?: boolean }>('/api/auth/phone/send-otp', {
+        phone: phone.trim(),
+        channel,
+      });
+      Alert.alert(t('Activation code'), res.message ?? t('Code sent.'));
+    } catch (e) {
+      Alert.alert(t('Could not send code'), (e as Error).message);
+    } finally {
+      setSendingChannel(null);
+    }
+  }
+
+  async function verifyPhoneCode() {
+    if (otpCode.trim().length < 6) {
+      Alert.alert(t('Error'), t('Please enter the 6-digit code.'));
+      return;
+    }
+    setVerifyingOtp(true);
+    try {
+      const res = await api.post<{ phone: string }>('/api/auth/phone/verify-otp', {
+        code: otpCode.trim(),
+      });
+      setPhone(res.phone);
+      setOtpCode('');
+      setShowPhoneVerify(false);
+      await qc.invalidateQueries({ queryKey: ['profile'] });
+      Alert.alert(t('Verified'), t('Your phone number is now verified.'));
+    } catch (e) {
+      Alert.alert(t('Verification failed'), (e as Error).message);
+    } finally {
+      setVerifyingOtp(false);
+    }
+  }
 
   useEffect(() => {
     if (!profile) return;
@@ -211,7 +257,23 @@ export default function EditProfile() {
               </View>
 
               <View style={styles.field}>
-                <Text style={styles.label}>{t('Phone number')}</Text>
+                <View style={styles.labelRow}>
+                  <Text style={styles.label}>{t('Phone number')}</Text>
+                  {profile.phone && profile.phoneVerified && phone.trim() === profile.phone ? (
+                    <View style={[styles.badge, { backgroundColor: '#dcfce7' }]}>
+                      <Check size={12} color={colors.success} strokeWidth={3} />
+                      <Text style={[styles.badgeText, { color: colors.success }]}>
+                        {t('Verified')}
+                      </Text>
+                    </View>
+                  ) : (
+                    <View style={[styles.badge, { backgroundColor: colors.accentBg }]}>
+                      <Text style={[styles.badgeText, { color: colors.accentText }]}>
+                        {t('Not verified')}
+                      </Text>
+                    </View>
+                  )}
+                </View>
                 <TextInput
                   style={styles.input}
                   value={phone}
@@ -221,6 +283,60 @@ export default function EditProfile() {
                   keyboardType="phone-pad"
                   maxLength={30}
                 />
+                {!(profile.phone && profile.phoneVerified && phone.trim() === profile.phone) && (
+                  <>
+                    <Pressable
+                      style={styles.verifyTrigger}
+                      onPress={() => setShowPhoneVerify(v => !v)}
+                    >
+                      <Text style={styles.verifyTriggerText}>{t('Verify phone number')}</Text>
+                    </Pressable>
+                    {showPhoneVerify && (
+                      <View style={styles.verifyBox}>
+                        <View style={styles.photoRow}>
+                          <Pressable
+                            style={styles.pill}
+                            onPress={() => sendPhoneCode('whatsapp')}
+                            disabled={sendingChannel !== null}
+                          >
+                            <Text style={[styles.pillText, { color: colors.primary }]}>
+                              {sendingChannel === 'whatsapp' ? t('Sending...') : t('Send WhatsApp')}
+                            </Text>
+                          </Pressable>
+                          <Pressable
+                            style={styles.pill}
+                            onPress={() => sendPhoneCode('sms')}
+                            disabled={sendingChannel !== null}
+                          >
+                            <Text style={[styles.pillText, { color: colors.ink }]}>
+                              {sendingChannel === 'sms' ? t('Sending...') : t('Send SMS')}
+                            </Text>
+                          </Pressable>
+                        </View>
+                        <TextInput
+                          style={styles.input}
+                          value={otpCode}
+                          onChangeText={v => setOtpCode(v.replace(/\D/g, ''))}
+                          placeholder={t('6-digit code')}
+                          placeholderTextColor={colors.placeholder}
+                          keyboardType="number-pad"
+                          maxLength={6}
+                        />
+                        <Pressable
+                          style={[styles.saveBtn, { height: 44 }, verifyingOtp && { opacity: 0.6 }]}
+                          onPress={verifyPhoneCode}
+                          disabled={verifyingOtp}
+                        >
+                          {verifyingOtp ? (
+                            <ActivityIndicator color="#fff" />
+                          ) : (
+                            <Text style={styles.saveText}>{t('Confirm code')}</Text>
+                          )}
+                        </Pressable>
+                      </View>
+                    )}
+                  </>
+                )}
               </View>
             </View>
           </ScrollView>
@@ -343,6 +459,22 @@ const styles = StyleSheet.create({
     borderRadius: radii.badge,
   },
   badgeText: { fontFamily: 'Inter-SemiBold', fontSize: 11.5 },
+  verifyTrigger: { alignSelf: 'flex-start', paddingVertical: 4 },
+  verifyTriggerText: {
+    fontFamily: 'Inter-SemiBold',
+    fontSize: 13,
+    color: colors.primary,
+    textDecorationLine: 'underline',
+  },
+  verifyBox: {
+    gap: 10,
+    marginTop: 6,
+    padding: 12,
+    borderRadius: radii.input,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: '#faf9f6',
+  },
   footer: { paddingHorizontal: spacing.page, paddingTop: 12, paddingBottom: 34 },
   saveBtn: {
     height: 54,

@@ -11,6 +11,8 @@ type TokenUser = {
   email: string;
   name: string;
   avatarUrl: string | null;
+  phone?: string | null;
+  phoneVerified?: Date | null;
 };
 
 // Access + refresh tokens for the mobile app (same shape for password and Google sign-in).
@@ -39,6 +41,8 @@ export async function issueMobileTokens(user: TokenUser) {
       email: user.email,
       role: user.role,
       image: user.avatarUrl,
+      phone: user.phone ?? null,
+      phoneVerified: Boolean(user.phoneVerified),
     },
   };
 }

@@ -33,6 +33,8 @@ export async function POST(req: NextRequest) {
       passwordHash: true,
       avatarUrl: true,
       emailVerified: true,
+      phone: true,
+      phoneVerified: true,
       deletedAt: true,
     },
   });
@@ -45,8 +47,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
   }
 
-  // Same rule as the website: the email link must be clicked before signing in.
-  if (!user.emailVerified) {
+  // Same rule as the website: email link OR phone OTP must be verified before signing in.
+  if (!user.emailVerified && !user.phoneVerified) {
     return NextResponse.json(
       { error: 'Email not verified', code: 'EMAIL_NOT_VERIFIED', email: user.email },
       { status: 403 }
