@@ -97,7 +97,15 @@ export async function signIn(email: string, password: string) {
   const data = await request<{
     accessToken: string;
     refreshToken: string;
-    user: { id: string; name: string; email: string; role: string; image: string | null };
+    user: {
+      id: string;
+      name: string;
+      email: string;
+      role: string;
+      image: string | null;
+      phone?: string | null;
+      phoneVerified?: boolean;
+    };
   }>('/api/auth/mobile/token', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
@@ -113,7 +121,15 @@ export async function signInWithGoogleToken(idToken: string) {
   const data = await request<{
     accessToken: string;
     refreshToken: string;
-    user: { id: string; name: string; email: string; role: string; image: string | null };
+    user: {
+      id: string;
+      name: string;
+      email: string;
+      role: string;
+      image: string | null;
+      phone?: string | null;
+      phoneVerified?: boolean;
+    };
   }>('/api/auth/mobile/google', {
     method: 'POST',
     body: JSON.stringify({ idToken }),
@@ -127,7 +143,15 @@ export async function signInWithAppleToken(identityToken: string, name: string |
   const data = await request<{
     accessToken: string;
     refreshToken: string;
-    user: { id: string; name: string; email: string; role: string; image: string | null };
+    user: {
+      id: string;
+      name: string;
+      email: string;
+      role: string;
+      image: string | null;
+      phone?: string | null;
+      phoneVerified?: boolean;
+    };
   }>('/api/auth/mobile/apple', {
     method: 'POST',
     body: JSON.stringify({ identityToken, name }),

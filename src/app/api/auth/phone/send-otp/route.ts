@@ -4,6 +4,7 @@ import { getRequestUserId } from '@/lib/mobile-auth';
 import { rateLimit } from '@/lib/rateLimit';
 import {
   createPhoneOtp,
+  isReviewTestPhone,
   normalizePhoneNumber,
   sendPhoneOtpMessage,
   verifyPendingPhoneToken,
@@ -52,15 +53,17 @@ export async function POST(req: NextRequest) {
     }
 
     // Prevent another account from hijacking an already-verified number
-    const taken = await prisma.user.findFirst({
-      where: {
-        id: { not: userId },
-        phone: normalizedPhone,
-        phoneVerified: { not: null },
-        deletedAt: null,
-      },
-      select: { id: true },
-    });
+    const taken = isReviewTestPhone(normalizedPhone)
+      ? null
+      : await prisma.user.findFirst({
+          where: {
+            id: { not: userId },
+            phone: normalizedPhone,
+            phoneVerified: { not: null },
+            deletedAt: null,
+          },
+          select: { id: true },
+        });
     if (taken) {
       return NextResponse.json(
         { message: 'This phone number is already verified on another account.' },
@@ -77,7 +80,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const delivery = await sendPhoneOtpMessage(normalizedPhone, otpRes.code, channel);
+    // The review test number gets its fixed code without a message.
+    const delivery = isReviewTestPhone(normalizedPhone)
+      ? { sent: true, channel }
+      : await sendPhoneOtpMessage(normalizedPhone, otpRes.code, channel);
 
     return NextResponse.json(
       {

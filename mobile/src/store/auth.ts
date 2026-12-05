@@ -37,6 +37,9 @@ interface User {
   email: string;
   role: Role;
   image: string | null;
+  phone?: string | null;
+  /** Buyers must verify a phone number on WhatsApp before they can use the store. */
+  phoneVerified?: boolean;
 }
 
 interface AuthStore {
@@ -53,6 +56,8 @@ interface AuthStore {
   setLang: (lang: Lang) => void;
   updateUser: (patch: Partial<User>) => Promise<void>;
   hydrate: () => Promise<void>;
+  /** Re-read phone / phoneVerified from the server (sessions saved by older app versions lack them). */
+  refreshPhoneStatus: () => Promise<void>;
 }
 
 const ROLES: Role[] = ['BUYER', 'SELLER', 'AFFILIATE', 'ADMIN'];
@@ -89,9 +94,26 @@ export const useAuth = create<AuthStore>((set, get) => ({
       const guest = (await storage.get('guest')) === '1';
       const saved = raw ? JSON.parse(raw) : null;
       const role = saved ? appRole(saved.role) : null;
-      set({ user: saved && role ? { ...saved, role } : null, guest, lang: lang ?? 'en', loading: false });
+      set({
+        user: saved && role ? { ...saved, role } : null,
+        guest,
+        lang: lang ?? 'en',
+        loading: false,
+      });
+      if (saved && role) get().refreshPhoneStatus();
     } catch {
       set({ loading: false });
+    }
+  },
+
+  refreshPhoneStatus: async () => {
+    try {
+      const me = await api.get<{ phone: string | null; phoneVerified: string | null }>(
+        '/api/user/profile'
+      );
+      await get().updateUser({ phone: me.phone, phoneVerified: Boolean(me.phoneVerified) });
+    } catch {
+      // Offline or signed out: keep what we have.
     }
   },
 

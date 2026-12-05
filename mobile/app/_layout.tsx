@@ -89,6 +89,8 @@ export default function RootLayout() {
   const insets = useSafeAreaInsets();
   const role = useAuth(s => s.user?.role);
   const guest = useAuth(s => s.guest);
+  // Signed-in buyers without a WhatsApp-verified phone see only the verify screen.
+  const needsPhone = useAuth(s => s.user?.role === 'BUYER' && s.user.phoneVerified !== true);
 
   const [fontsLoaded] = useFonts({
     'Outfit-Regular': require('../assets/fonts/Outfit-Regular.ttf'),
@@ -135,8 +137,11 @@ export default function RootLayout() {
                 fires its API calls) for the wrong user, even at launch. */}
             <Stack screenOptions={{ headerShown: false }}>
               {/* Guests (no account) browse the buyer store; sign-in opens on top at checkout. */}
-              <Stack.Protected guard={role === 'BUYER' || (!role && guest)}>
+              <Stack.Protected guard={(role === 'BUYER' && !needsPhone) || (!role && guest)}>
                 <Stack.Screen name="(buyer)" />
+              </Stack.Protected>
+              <Stack.Protected guard={needsPhone}>
+                <Stack.Screen name="(verify-phone)" />
               </Stack.Protected>
               <Stack.Protected guard={!role}>
                 <Stack.Screen name="(auth)" />

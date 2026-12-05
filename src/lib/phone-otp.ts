@@ -147,6 +147,22 @@ export function formatPhoneForWhatsApp(e164: string): string {
 }
 
 /**
+ * App Store / Play review: one test number (REVIEW_TEST_PHONE) gets a fixed code
+ * (REVIEW_TEST_CODE) instead of a WhatsApp message, and may be shared by several
+ * accounts. Unset both variables to switch it off.
+ */
+function reviewTestCode(): string | null {
+  const code = (process.env.REVIEW_TEST_CODE || '').trim();
+  return /^\d{6}$/.test(code) ? code : null;
+}
+
+export function isReviewTestPhone(phone: string | null | undefined): boolean {
+  const raw = process.env.REVIEW_TEST_PHONE;
+  if (!phone || !raw || !reviewTestCode()) return false;
+  return normalizePhoneNumber(raw) === phone;
+}
+
+/**
  * Generates and stores a 6-digit OTP in Redis with cooldown and hourly abuse caps.
  */
 export async function createPhoneOtp(
@@ -157,6 +173,13 @@ export async function createPhoneOtp(
   | { ok: true; code: string; expiresIn: number }
   | { ok: false; error: string; retryAfterSec?: number }
 > {
+  if (isReviewTestPhone(phone)) {
+    const code = reviewTestCode()!;
+    const record: OtpRecord = { hash: sha256Hex(code), phone, attempts: 0 };
+    await kvSetEx(`phone_otp:${userId}`, OTP_TTL_SEC, JSON.stringify(record));
+    return { ok: true, code, expiresIn: OTP_TTL_SEC };
+  }
+
   const cdKey = `phone_otp:cd:${phone}`;
   if (!opts?.skipCooldown) {
     const activeCd = await kvGet(cdKey);

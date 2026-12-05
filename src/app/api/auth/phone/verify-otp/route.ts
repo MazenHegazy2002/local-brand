@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getRequestUserId } from '@/lib/mobile-auth';
 import { rateLimit } from '@/lib/rateLimit';
-import { verifyPendingPhoneToken, verifyPhoneOtp } from '@/lib/phone-otp';
+import { isReviewTestPhone, verifyPendingPhoneToken, verifyPhoneOtp } from '@/lib/phone-otp';
 
 export async function POST(req: NextRequest) {
   try {
@@ -39,15 +39,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: verified.error }, { status: 400 });
     }
 
-    const taken = await prisma.user.findFirst({
-      where: {
-        id: { not: userId },
-        phone: verified.phone,
-        phoneVerified: { not: null },
-        deletedAt: null,
-      },
-      select: { id: true },
-    });
+    const taken = isReviewTestPhone(verified.phone)
+      ? null
+      : await prisma.user.findFirst({
+          where: {
+            id: { not: userId },
+            phone: verified.phone,
+            phoneVerified: { not: null },
+            deletedAt: null,
+          },
+          select: { id: true },
+        });
     if (taken) {
       return NextResponse.json(
         { message: 'This phone number is already verified on another account.' },

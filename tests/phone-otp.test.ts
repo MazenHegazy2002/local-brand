@@ -60,6 +60,7 @@ import {
   createPendingPhoneToken,
   verifyPendingPhoneToken,
   sendPhoneOtpMessage,
+  isReviewTestPhone,
 } from '@/lib/phone-otp';
 
 describe('normalizePhoneNumber', () => {
@@ -202,5 +203,40 @@ describe('sendPhoneOtpMessage', () => {
     expect(res).toEqual({ sent: true, channel: 'sms' });
     expect(mockFetch).toHaveBeenCalledTimes(1);
     expect(mockFetch.mock.calls[0][0]).toBe('https://api.sms-gate.app/3rdparty/v1/message');
+  });
+});
+
+describe('review test number', () => {
+  const env = { ...process.env };
+  beforeEach(() => {
+    store.clear();
+    process.env.REVIEW_TEST_PHONE = '01000000000';
+    process.env.REVIEW_TEST_CODE = '246810';
+  });
+  afterEach(() => {
+    process.env = { ...env };
+  });
+
+  it('matches only the configured number, and only when a code is set', () => {
+    expect(isReviewTestPhone('+201000000000')).toBe(true);
+    expect(isReviewTestPhone('+201012345678')).toBe(false);
+    delete process.env.REVIEW_TEST_CODE;
+    expect(isReviewTestPhone('+201000000000')).toBe(false);
+  });
+
+  it('issues the fixed code with no cooldown, for any number of accounts', async () => {
+    for (const userId of ['reviewer-a', 'reviewer-a', 'reviewer-b']) {
+      const res = await createPhoneOtp(userId, '+201000000000');
+      expect(res).toEqual({ ok: true, code: '246810', expiresIn: expect.any(Number) });
+    }
+    expect(await verifyPhoneOtp('reviewer-b', '246810')).toEqual({
+      ok: true,
+      phone: '+201000000000',
+    });
+  });
+
+  it('keeps normal numbers on random codes', async () => {
+    const res = await createPhoneOtp('user-1', '+201012345678');
+    expect(res.ok && res.code).not.toBe('246810');
   });
 });
