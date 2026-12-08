@@ -602,11 +602,12 @@ export async function getDashboardStats() {
         thisMonthGmvAgg,
         prevMonthGmvAgg,
       ] = await Promise.all([
-        prisma.order.count(),
+        prisma.order.count({ where: { status: { notIn: ['CANCELLED', 'RETURNED'] } } }),
         prisma.sellerProfile.count(),
         prisma.user.count({ where: { deletedAt: null } }),
         prisma.product.count({ where: { deletedAt: null } }),
         prisma.order.aggregate({
+          where: { status: { notIn: ['CANCELLED', 'RETURNED'] } },
           _sum: { totalAmount: true, platformFee: true },
         }),
         prisma.user.count({
@@ -616,12 +617,15 @@ export async function getDashboardStats() {
           where: { createdAt: { gte: startOfThisMonth } },
         }),
         prisma.order.aggregate({
-          where: { status: { not: 'CANCELLED' }, createdAt: { gte: startOfThisMonth } },
+          where: {
+            status: { notIn: ['CANCELLED', 'RETURNED'] },
+            createdAt: { gte: startOfThisMonth },
+          },
           _sum: { totalAmount: true },
         }),
         prisma.order.aggregate({
           where: {
-            status: { not: 'CANCELLED' },
+            status: { notIn: ['CANCELLED', 'RETURNED'] },
             createdAt: { gte: startOfPrevMonth, lte: endOfPrevMonth },
           },
           _sum: { totalAmount: true },
@@ -644,6 +648,7 @@ export async function getDashboardStats() {
       // Compute Top Selling Products from order items
       const topItems = await prisma.orderItem.groupBy({
         by: ['variantId'],
+        where: { order: { status: { notIn: ['CANCELLED', 'RETURNED'] } } },
         _sum: { quantity: true },
         orderBy: { _sum: { quantity: 'desc' } },
         take: 8,
@@ -714,7 +719,13 @@ export async function getDashboardStats() {
         const dayStr = d.toISOString().split('T')[0];
         const label = d.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
 
-        const dayOrders = orders.filter(o => o.createdAt.toISOString().split('T')[0] === dayStr);
+        // Cancelled and returned orders are not sales.
+        const dayOrders = orders.filter(
+          o =>
+            o.createdAt.toISOString().split('T')[0] === dayStr &&
+            o.status !== 'CANCELLED' &&
+            o.status !== 'RETURNED'
+        );
         const sales = dayOrders.reduce((sum, o) => sum + o.totalAmount, 0);
 
         dailyAnalytics.push({
