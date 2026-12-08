@@ -2200,6 +2200,88 @@ interface OverviewTabProps {
   onSelectBrand?: (brand: any) => void;
 }
 
+// ─── PendingAffiliateRows ─────────────────────────────────────────────────────
+// Affiliate applications waiting for approval, shown in the Overview queue
+// next to sellers. Same PATCH the Affiliate tab uses (sets role, emails them).
+function PendingAffiliateRows({ hasOtherItems }: { hasOtherItems: boolean }) {
+  const [pending, setPending] = React.useState<AdminAff[]>([]);
+  const [busy, setBusy] = React.useState<string | null>(null);
+
+  const load = React.useCallback(() => {
+    fetch('/api/admin/affiliate')
+      .then(r => r.json())
+      .then(d =>
+        setPending(((d.affiliates ?? []) as AdminAff[]).filter(a => a.status === 'PENDING'))
+      )
+      .catch(() => {});
+  }, []);
+
+  React.useEffect(() => {
+    load();
+  }, [load]);
+
+  async function decide(id: string, status: 'ACTIVE' | 'REJECTED') {
+    setBusy(id);
+    try {
+      await fetch(`/api/admin/affiliate/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      load();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (!pending.length && !hasOtherItems) {
+    return <div className="py-10 text-center text-xs text-slate-400">Queue clear.</div>;
+  }
+
+  return (
+    <>
+      {pending.map(a => (
+        <div key={a.id} className="row-item">
+          <div style={{ flex: 1 }}>
+            <div
+              style={{ fontSize: '12px', fontWeight: 600, color: '#1e293b' }}
+              className="flex items-center gap-1.5"
+            >
+              <span>{a.user?.name || a.user?.email}</span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700">
+                Affiliate
+              </span>
+            </div>
+            <div style={{ fontSize: '11px', color: '#64748b' }}>
+              {a.user?.email}
+              {a.platform ? ` • ${a.platform}` : ''}
+              {a.platformFollowers ? ` (${a.platformFollowers.toLocaleString()} followers)` : ''}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '5px' }}>
+            <button
+              disabled={busy === a.id}
+              onClick={() => decide(a.id, 'ACTIVE')}
+              className="action-btn"
+              style={{ borderColor: '#0F6E56', color: '#085041' }}
+            >
+              Approve
+            </button>
+            <button
+              disabled={busy === a.id}
+              onClick={() => decide(a.id, 'REJECTED')}
+              className="action-btn"
+              style={{ borderColor: '#A32D2D', color: '#791F1F' }}
+            >
+              Reject
+            </button>
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
 function OverviewTab({
   data,
   handleStatusUpdate,
@@ -2598,7 +2680,7 @@ function OverviewTab({
         <div className="card">
           <div className="card-header flex items-center justify-between">
             <div className="card-title flex items-center gap-2">
-              <span>Pending Seller Approvals</span>
+              <span>Pending Approvals</span>
               {(data?.pendingSellers?.length || 0) + (data?.pendingBrands?.length || 0) > 0 && (
                 <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
                   {(data?.pendingSellers?.length || 0) + (data?.pendingBrands?.length || 0)}
@@ -2748,9 +2830,9 @@ function OverviewTab({
               </div>
             </div>
           ))}
-          {!data?.pendingSellers?.length && !data?.pendingBrands?.length && (
-            <div className="py-10 text-center text-xs text-slate-400">Queue clear.</div>
-          )}
+          <PendingAffiliateRows
+            hasOtherItems={!!data?.pendingSellers?.length || !!data?.pendingBrands?.length}
+          />
         </div>
       </div>
     </div>
