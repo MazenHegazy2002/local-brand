@@ -32,6 +32,7 @@ const TIER_COLORS: Record<string, string> = {
 type Dashboard = {
   affiliate: {
     referralLink: string;
+    status: string;
     tier: string;
     tierName: string;
     commissionPct: number;
@@ -137,6 +138,26 @@ export default function Affiliate() {
         {!isLoading && deleteAccount}
       </View>
     );
+
+  // Applications wait for manual admin approval; no code or link until then.
+  if (data.affiliate.status !== 'ACTIVE') {
+    const rejected = ['REJECTED', 'BANNED'].includes(data.affiliate.status);
+    return (
+      <View style={styles.root}>
+        {header}
+        <Text style={styles.empty}>
+          {rejected
+            ? t('Your affiliate application was not approved.')
+            : data.affiliate.status === 'PAUSED'
+              ? t('Your affiliate account is paused. Please contact support.')
+              : t(
+                  'Your application is under review. We will email you once it is approved and your promo code will appear here.'
+                )}
+        </Text>
+        {deleteAccount}
+      </View>
+    );
+  }
 
   const a = data.affiliate;
   const next = data.nextTier;

@@ -70,12 +70,14 @@ export async function GET(req: Request) {
       : 100;
 
   const appUrl = getAffiliateReferralBaseUrl();
+  // The code and link only go out once an admin has approved the account.
+  const isApproved = affiliate.status === 'ACTIVE';
 
   return NextResponse.json({
     affiliate: {
       id: affiliate.id,
-      promoCode: affiliate.promoCode,
-      referralLink: `${appUrl}/ref/${affiliate.referralSlug}`,
+      promoCode: isApproved ? affiliate.promoCode : '',
+      referralLink: isApproved ? `${appUrl}/ref/${affiliate.referralSlug}` : '',
       status: affiliate.status,
       tier: affiliate.tier,
       tierName: tiers.find(t => t.tier === affiliate.tier)?.name ?? affiliate.tier,
