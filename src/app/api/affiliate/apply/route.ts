@@ -34,6 +34,15 @@ const ApplySchema = z.object({
   whatsapp: z.string().optional(),
 });
 
+// Applicants sign up as affiliates: give them the AFFILIATE role right away
+// (admins/sellers keep theirs). The Affiliate row stays PENDING until an
+// admin approves it in Admin OS.
+async function markUserAsAffiliate(userId: string) {
+  await prisma.user
+    .updateMany({ where: { id: userId, role: 'BUYER' }, data: { role: 'AFFILIATE' } })
+    .catch(err => console.error('[affiliate apply] Could not set AFFILIATE role:', err));
+}
+
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   const body = await req.json();
@@ -197,6 +206,8 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      await markUserAsAffiliate(userId);
+
       return NextResponse.json(
         { success: true, affiliateId: updated.id, promoCode: updated.promoCode, updated: true },
         { status: 200 }
@@ -242,6 +253,8 @@ export async function POST(req: NextRequest) {
       payoutDetails,
     },
   });
+
+  await markUserAsAffiliate(userId);
 
   // ── Referral bonus attribution ──────────────────────────────────────────
   // If the applicant arrived via a brandy_ref cookie, wire up the referral chain

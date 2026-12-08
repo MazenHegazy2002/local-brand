@@ -214,6 +214,59 @@ export default function AffiliateDashboardPage() {
 
   const { affiliate, nextTier, progress, settings, recentCommissions, bonuses } = data;
 
+  // Applications wait for manual approval in Admin OS, like seller accounts.
+  if (affiliate.status !== 'ACTIVE') {
+    const ar = lang === 'ar';
+    const rejected = affiliate.status === 'REJECTED' || affiliate.status === 'BANNED';
+    const paused = affiliate.status === 'PAUSED';
+    const title = rejected
+      ? ar
+        ? 'لم تتم الموافقة على طلبك'
+        : 'Application not approved'
+      : paused
+        ? ar
+          ? 'حسابك متوقف مؤقتًا'
+          : 'Your affiliate account is paused'
+        : ar
+          ? 'طلبك قيد المراجعة'
+          : 'Your application is under review';
+    const body = rejected
+      ? ar
+        ? 'للاستفسار تواصل مع فريق الدعم.'
+        : 'Please contact support if you have any questions.'
+      : paused
+        ? ar
+          ? 'تواصل مع فريق الدعم لإعادة تفعيل حسابك.'
+          : 'Please contact support to reactivate your account.'
+        : ar
+          ? 'نراجع الطلبات يدويًا خلال 24–48 ساعة. سيصلك بريد إلكتروني فور الموافقة ويظهر كود الخصم ورابط الإحالة هنا.'
+          : "We review every application manually within 24–48 hours. You'll get an email once approved, and your promo code and referral link will appear here.";
+    return (
+      <div
+        className={`min-h-screen bg-zinc-950 flex items-center justify-center px-4 font-sans ${isRTL ? 'rtl' : 'ltr'}`}
+        style={{ direction: isRTL ? 'rtl' : 'ltr' }}
+      >
+        <div className="text-center max-w-sm">
+          <div className="text-7xl mb-6">{rejected ? '✋' : paused ? '⏸️' : '⏳'}</div>
+          <h1 className="text-3xl font-black text-white mb-3 uppercase tracking-tight">{title}</h1>
+          <p className="text-zinc-400 text-sm mb-8 leading-relaxed">{body}</p>
+          <Link
+            href={rejected ? '/contact' : '/'}
+            className="inline-block px-8 py-4 bg-white text-zinc-950 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-zinc-200 transition-colors shadow-lg"
+          >
+            {rejected
+              ? ar
+                ? 'تواصل معنا'
+                : 'Contact us'
+              : ar
+                ? 'تابع التسوق'
+                : 'Continue shopping'}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   const statusBadge: Record<string, { bg: string; text: string }> = {
     ACTIVE: { bg: 'bg-emerald-500/20', text: 'text-emerald-400' },
     PENDING: { bg: 'bg-amber-500/20', text: 'text-amber-400' },

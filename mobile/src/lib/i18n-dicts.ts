@@ -98,6 +98,11 @@ export const ar: Record<string, string> = {
   Copy: 'نسخ',
   'Could not delete account': 'تعذر حذف الحساب',
   'Could not delete account. Please try again.': 'تعذر حذف الحساب. حاول مرة أخرى.',
+  'Your affiliate application was not approved.': 'لم تتم الموافقة على طلب التسويق بالعمولة.',
+  'Your affiliate account is paused. Please contact support.':
+    'حساب التسويق بالعمولة متوقف مؤقتًا. تواصل مع الدعم.',
+  'Your application is under review. We will email you once it is approved and your promo code will appear here.':
+    'طلبك قيد المراجعة. سنرسل لك بريدًا إلكترونيًا فور الموافقة وسيظهر كود الخصم هنا.',
   'Could not load your affiliate account.': 'تعذر تحميل حساب التسويق بالعمولة.',
   'Could not request a payout. Check your payout method is set on brandyy.shop.':
     'تعذر طلب السحب. اتأكد إن طريقة استلام الفلوس متسجلة على brandyy.shop.',
@@ -805,6 +810,11 @@ export const franco: Record<string, string> = {
   Copy: 'Copy',
   'Could not delete account': 'Ma3rafnash ne-delete el account',
   'Could not delete account. Please try again.': 'Ma3rafnash ne-delete el account. Gareb tany.',
+  'Your affiliate application was not approved.': 'El talab bta3ak ma etwafa2sh 3aleh.',
+  'Your affiliate account is paused. Please contact support.':
+    'El affiliate account mtwa2af. Kalem el support.',
+  'Your application is under review. We will email you once it is approved and your promo code will appear here.':
+    'Talabak ta7t el moraj3a. Hanb3atlak email awel ma yetwafe2 3aleh w el promo code hayzhar hena.',
   'Could not load your affiliate account.': 'Ma3rafnash n7ammel el affiliate account.',
   'Could not request a payout. Check your payout method is set on brandyy.shop.':
     'Ma3rafnash netlob el sa7b. Et2akked en tari2et el estelam mt-sagela 3ala brandyy.shop.',

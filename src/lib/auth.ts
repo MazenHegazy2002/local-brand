@@ -189,7 +189,7 @@ export const authOptions: NextAuthOptions = {
           }
 
           let resolvedRole = user.role;
-          if (user.affiliate?.status === 'ACTIVE' && resolvedRole !== 'AFFILIATE') {
+          if (shouldBeAffiliateRole(resolvedRole, user.affiliate?.status)) {
             try {
               await prisma.user.update({
                 where: { id: user.id },
@@ -254,7 +254,7 @@ export const authOptions: NextAuthOptions = {
           await prisma.passwordResetToken.delete({ where: { token } }).catch(() => {});
 
           let resolvedRole = user.role;
-          if (user.affiliate?.status === 'ACTIVE' && resolvedRole !== 'AFFILIATE') {
+          if (shouldBeAffiliateRole(resolvedRole, user.affiliate?.status)) {
             try {
               await prisma.user.update({
                 where: { id: user.id },
@@ -308,7 +308,7 @@ export const authOptions: NextAuthOptions = {
           });
           if (freshUser) {
             let role = freshUser.role;
-            if (freshUser.affiliate?.status === 'ACTIVE' && role !== 'AFFILIATE') {
+            if (shouldBeAffiliateRole(role, freshUser.affiliate?.status)) {
               try {
                 await prisma.user.update({
                   where: { id: targetId },
@@ -361,3 +361,15 @@ export const authOptions: NextAuthOptions = {
   session: { strategy: 'jwt' },
   pages: { signIn: '/login', error: '/login' },
 };
+
+/**
+ * Anyone who applied to the affiliate program gets the AFFILIATE role, even
+ * while the application waits for admin approval (the dashboard then shows a
+ * "pending review" screen). Approved affiliates are upgraded from any role,
+ * as before; pending/paused applicants only from BUYER.
+ */
+function shouldBeAffiliateRole(role: string, affiliateStatus?: string | null): boolean {
+  if (role === 'AFFILIATE' || !affiliateStatus) return false;
+  if (affiliateStatus === 'ACTIVE') return true;
+  return role === 'BUYER' && (affiliateStatus === 'PENDING' || affiliateStatus === 'PAUSED');
+}
