@@ -240,10 +240,11 @@ export function trackPurchase(order: TrackOrderData, eventId?: string) {
         'Purchase',
         {
           content_ids: contentIds,
+          contents: items.map(i => ({ id: i.id, quantity: i.quantity || 1, item_price: i.price })),
           content_type: 'product',
           value,
           currency,
-          num_items: items.length,
+          num_items: items.reduce((n, i) => n + (i.quantity || 1), 0),
         },
         { eventID: dedupId }
       );

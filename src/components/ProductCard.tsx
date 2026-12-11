@@ -7,6 +7,7 @@ import WishlistButton, { WishlistProduct } from './WishlistButton';
 import { Badge, PriceDisplay, RatingStars, useToast } from '@/components/ui';
 import type { Product, Tag, ProductVariant, ProductImage } from '@/types';
 import { useCartStore } from '@/lib/cartStore';
+import { metaContentId } from '@/lib/meta-content-id';
 import { useLanguage } from '@/providers/LanguageContext';
 import { COLOR_MAP, getSwatchBackground, getSwatchStyle } from '@/lib/colors';
 
@@ -321,6 +322,7 @@ export default function ProductCard({
       image: activeImage || displayImage || '/placeholder.png',
       selectedSize: sizeVal || undefined,
       selectedColor: colorVal || undefined,
+      contentId: metaContentId({ id: String(product.id), slug: product.slug }),
     });
 
     setAdded(true);

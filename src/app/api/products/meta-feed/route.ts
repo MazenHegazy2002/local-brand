@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { headers } from 'next/headers';
 import { PLATFORM_NAME, PLATFORM_URL } from '@/lib/constants';
+import { metaContentId } from '@/lib/meta-content-id';
 
 function escapeXml(unsafe: string): string {
   return unsafe
@@ -45,7 +46,8 @@ export async function GET() {
         // catalogue items the pixel already created instead of duplicating them.
         // Meta caps retailer IDs at 100 chars; long (e.g. Arabic, percent-encoded) URLs
         // fall back to the product ID.
-        const id = escapeXml(encodeURI(link).length <= 100 ? link : product.id);
+        // metaContentId() is shared with the pixel and Conversions API events.
+        const id = escapeXml(metaContentId(product, baseUrl));
 
         // Find primary image or fallback to first image or placeholder
         const primaryImage =

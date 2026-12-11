@@ -12,6 +12,10 @@ export interface ServerPurchasePayload {
   customerPhone?: string | null;
   clientIp?: string | null;
   userAgent?: string | null;
+  /** Meta browser ID (_fbp cookie) */
+  fbp?: string | null;
+  /** Meta click ID (_fbc cookie), set when the buyer came from an ad */
+  fbc?: string | null;
   items?: Array<{
     id: string;
     title?: string;
@@ -22,6 +26,44 @@ export interface ServerPurchasePayload {
 
 function hashString(val: string): string {
   return crypto.createHash('sha256').update(val.trim().toLowerCase()).digest('hex');
+}
+
+/**
+ * Meta wants phone numbers with the country code. Egyptian numbers are usually
+ * typed as 01XXXXXXXXX, so turn those into 201XXXXXXXXX.
+ */
+export function normalizePhoneForMeta(phone: string): string {
+  let digits = phone.replace(/[^0-9]/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('01')) digits = `2${digits}`;
+  return digits;
+}
+
+/**
+ * Reads the buyer's Meta cookies, IP address and browser from the current
+ * request, so the Conversions API event can be matched to the person who saw
+ * the ad. Payment callbacks come from the payment company, not the buyer, so
+ * nothing is returned unless the request carries the buyer's _fbp cookie.
+ */
+export async function readBrowserContext(): Promise<
+  Pick<ServerPurchasePayload, 'fbp' | 'fbc' | 'clientIp' | 'userAgent'>
+> {
+  try {
+    const { cookies, headers } = await import('next/headers');
+    const cookieStore = await cookies();
+    const fbp = cookieStore.get('_fbp')?.value;
+    if (!fbp) return {};
+    const headerList = await headers();
+    const forwardedFor = headerList.get('x-forwarded-for');
+    return {
+      fbp,
+      fbc: cookieStore.get('_fbc')?.value || null,
+      clientIp: forwardedFor?.split(',')[0]?.trim() || headerList.get('x-real-ip') || null,
+      userAgent: headerList.get('user-agent') || null,
+    };
+  } catch {
+    return {};
+  }
 }
 
 /**
@@ -48,8 +90,7 @@ export async function sendMetaCapiPurchaseEvent(payload: ServerPurchasePayload):
     }
 
     if (payload.customerPhone) {
-      // Format phone digits only
-      const cleanPhone = payload.customerPhone.replace(/[^0-9]/g, '');
+      const cleanPhone = normalizePhoneForMeta(payload.customerPhone);
       if (cleanPhone) {
         userData.ph = [hashString(cleanPhone)];
       }
@@ -61,6 +102,14 @@ export async function sendMetaCapiPurchaseEvent(payload: ServerPurchasePayload):
 
     if (payload.userAgent) {
       userData.client_user_agent = payload.userAgent;
+    }
+
+    if (payload.fbp) {
+      userData.fbp = payload.fbp;
+    }
+
+    if (payload.fbc) {
+      userData.fbc = payload.fbc;
     }
 
     const contents = (payload.items || []).map(item => ({

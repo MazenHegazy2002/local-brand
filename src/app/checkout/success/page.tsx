@@ -7,6 +7,7 @@ import { useSession } from 'next-auth/react';
 import { Suspense, useEffect } from 'react';
 import { useCartStore } from '@/lib/cartStore';
 import { useLanguage } from '@/providers/LanguageContext';
+import type { TrackProductItem } from '@/lib/pixel-events';
 
 function SuccessContent() {
   const searchParams = useSearchParams();
@@ -32,11 +33,20 @@ function SuccessContent() {
     if (orderId) {
       import('@/lib/pixel-events').then(({ trackPurchase }) => {
         let totalAmount = 0;
+        let items: TrackProductItem[] = [];
+        try {
+          // Reloading this page must not report the same order twice.
+          const trackedKey = `purchase-tracked-${orderId}`;
+          if (localStorage.getItem(trackedKey)) return;
+          localStorage.setItem(trackedKey, '1');
+        } catch {}
         try {
           totalAmount = Number(sessionStorage.getItem(`order-total-${orderId}`)) || 0;
           sessionStorage.removeItem(`order-total-${orderId}`);
+          items = JSON.parse(sessionStorage.getItem(`order-items-${orderId}`) || '[]');
+          sessionStorage.removeItem(`order-items-${orderId}`);
         } catch {}
-        trackPurchase({ id: orderId, totalAmount, currency: 'EGP' }, orderId);
+        trackPurchase({ id: orderId, totalAmount, currency: 'EGP', items }, orderId);
       });
     }
   }, [clearCart, orderId]);

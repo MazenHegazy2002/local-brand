@@ -13,6 +13,8 @@ import { ShareButton } from '@/components/ShareButton';
 import { ReportButton } from '@/components/ReportButton';
 import { CountdownTimer } from '@/components/ui/CountdownTimer';
 import { getSwatchStyle } from '@/lib/colors';
+import { trackViewContent } from '@/lib/pixel-events';
+import { metaContentId } from '@/lib/meta-content-id';
 
 // Category slugs / name fragments that qualify for the Virtual Try-On button
 const TRYON_CATEGORY_SLUGS = ['men', 'women'];
@@ -357,6 +359,20 @@ export default function ProductDetails({
 
   const { toast } = useToast();
 
+  // ViewContent pixel event, once per product page. The ID matches the catalog
+  // feed so Meta can tie the view to the catalog item.
+  const viewedProductRef = React.useRef<string | null>(null);
+  useEffect(() => {
+    if (viewedProductRef.current === product.id) return;
+    viewedProductRef.current = product.id;
+    trackViewContent({
+      id: metaContentId(product),
+      title: product.title,
+      price: Number(activePrice) || 0,
+      category: product.category?.name,
+    });
+  }, [product, activePrice]);
+
   const handleAddToCart = () => {
     if (hasColors && !selectedColor) {
       toast({
@@ -378,17 +394,17 @@ export default function ProductDetails({
     const colorVal = selectedColor || undefined;
     const compositeId = `${variantId}-${sizeVal || ''}-${colorVal || ''}`;
 
-    for (let i = 0; i < qty; i++) {
-      addItem({
-        id: compositeId,
-        variantId,
-        name: productTitle,
-        price: activePrice,
-        image: activeImage || primaryImage,
-        selectedSize: sizeVal,
-        selectedColor: colorVal,
-      });
-    }
+    addItem({
+      id: compositeId,
+      variantId,
+      name: productTitle,
+      price: activePrice,
+      qty,
+      image: activeImage || primaryImage,
+      selectedSize: sizeVal,
+      selectedColor: colorVal,
+      contentId: metaContentId(product),
+    });
     setAdded(true);
     setTimeout(() => setAdded(false), 1200);
   };

@@ -111,7 +111,7 @@ function CheckoutPageInner() {
       import('@/lib/pixel-events').then(({ trackInitiateCheckout }) => {
         trackInitiateCheckout(
           items.map(i => ({
-            id: i.variantId || i.id,
+            id: i.contentId || i.variantId || i.id,
             title: i.name || '',
             price: i.price,
             quantity: i.qty,
@@ -386,6 +386,23 @@ function CheckoutPageInner() {
   const giftWrapFee = giftWrapping ? 25 : 0;
   const vatAmount = Math.max(0, afterDiscount * vatRate);
   const grandTotal = Math.max(0, afterDiscount + shipping + vatAmount + giftWrapFee);
+
+  // Keep the order's items for the Purchase pixel event on the success page.
+  const savePurchaseItems = (orderId: string) => {
+    try {
+      sessionStorage.setItem(
+        `order-items-${orderId}`,
+        JSON.stringify(
+          items.map(i => ({
+            id: i.contentId || i.variantId || i.id,
+            title: i.name || '',
+            price: i.price,
+            quantity: i.qty,
+          }))
+        )
+      );
+    } catch {}
+  };
 
   const applyCoupon = async () => {
     if (!couponCode.trim()) return;
@@ -750,6 +767,7 @@ function CheckoutPageInner() {
             setPointsToUse(0);
             try {
               sessionStorage.setItem(`order-total-${mockRes.orderId}`, String(grandTotal));
+              savePurchaseItems(mockRes.orderId);
             } catch {}
             router.push(`/checkout/success?orderId=${mockRes.orderId}`);
             return;
@@ -818,6 +836,7 @@ function CheckoutPageInner() {
         setPointsToUse(0);
         try {
           sessionStorage.setItem(`order-total-${res.orderId}`, String(grandTotal));
+          savePurchaseItems(res.orderId);
         } catch {}
         router.push(`/checkout/success?orderId=${res.orderId}`);
         return;
@@ -843,6 +862,7 @@ function CheckoutPageInner() {
     setPaySkyInit(null);
     try {
       sessionStorage.setItem(`order-total-${orderId}`, String(grandTotal));
+      savePurchaseItems(orderId);
     } catch {}
     router.push(`/checkout/success?orderId=${orderId}`);
   };
