@@ -599,13 +599,24 @@ export async function createOrderForUser(
       })();
 
     // Best-effort Server-Side Purchase Event (Meta CAPI & TikTok Events API for COD & Online)
+    // Read the buyer's browser details now, while the request is still in scope.
+    const browserContext = opts.manual
+      ? {}
+      : await (await import('@/lib/server-events')).readBrowserContext();
     if (!opts.manual)
       void (async () => {
         try {
           const { dispatchServerPurchaseEvents } = await import('@/lib/server-events');
+          const { metaContentId } = await import('@/lib/meta-content-id');
           const orderWithItems = await prisma.order.findUnique({
             where: { id: order.id },
-            include: { items: true },
+            include: {
+              items: {
+                include: {
+                  variant: { select: { product: { select: { id: true, slug: true } } } },
+                },
+              },
+            },
           });
           const userObj = userId
             ? await prisma.user.findUnique({ where: { id: userId }, select: { email: true } })
@@ -618,8 +629,10 @@ export async function createOrderForUser(
             currency: 'EGP',
             customerEmail: email,
             customerPhone: resolvedAddress.phone,
+            ...browserContext,
             items: (orderWithItems?.items || []).map(i => ({
-              id: i.variantId,
+              // Same ID as the catalog feed and the browser pixel events.
+              id: i.variant?.product ? metaContentId(i.variant.product) : i.variantId,
               price: i.priceAtPurchase,
               quantity: i.quantity,
             })),

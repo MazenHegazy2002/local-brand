@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { trackAddToCart } from '@/lib/pixel-events';
 
 export interface CartItem {
   id: string; // composite key: `${variantId}-${selectedSize || ''}-${selectedColor || ''}`
@@ -11,6 +12,7 @@ export interface CartItem {
   emoji?: string;
   selectedSize?: string;
   selectedColor?: string;
+  contentId?: string; // Meta catalog ID for this product (see metaContentId)
 }
 
 interface CartStore {
@@ -35,7 +37,7 @@ export const useCartStore = create<CartStore>()(
     (set, get) => ({
       items: [],
 
-      addItem: item =>
+      addItem: item => {
         set(state => {
           const addQty = item.qty ?? 1;
           const variantId = item.variantId || item.id;
@@ -47,7 +49,9 @@ export const useCartStore = create<CartStore>()(
           if (existing) {
             return {
               items: state.items.map(i =>
-                i.id === normalizedId ? { ...i, qty: i.qty + addQty } : i
+                i.id === normalizedId
+                  ? { ...i, qty: i.qty + addQty, contentId: i.contentId || item.contentId }
+                  : i
               ),
             };
           }
@@ -56,7 +60,17 @@ export const useCartStore = create<CartStore>()(
           return {
             items: [...state.items, { ...rest, id: normalizedId, variantId, qty: addQty }],
           };
-        }),
+        });
+
+        // Every add-to-cart path goes through here, so the AddToCart pixel event
+        // is fired once per add with the real quantity.
+        trackAddToCart({
+          id: item.contentId || item.variantId || item.id,
+          title: item.name,
+          price: item.price,
+          quantity: item.qty ?? 1,
+        });
+      },
 
       removeItem: id => set(state => ({ items: state.items.filter(i => i.id !== id) })),
 
