@@ -517,6 +517,14 @@ export async function createOrderForUser(
 
     // Note: Loyalty points are awarded when the order reaches DELIVERED status (see /api/orders/[id]/status).
 
+    // Tell the admins first, on its own, so a slow or failing customer email can't
+    // hold it up. Missed alerts (for example after a restart) are re-sent by
+    // sendMissedOrderAdminAlerts when the server starts and every 15 minutes.
+    void (async () => {
+      const { sendOrderAdminAlertOnce } = await import('@/lib/order-admin-alert');
+      await sendOrderAdminAlertOnce(order.id);
+    })().catch(err => console.error('Failed to notify admin of new order:', err));
+
     // Best-effort confirmation email. Failures here MUST NOT block the order.
     void (async () => {
       try {
@@ -527,7 +535,6 @@ export async function createOrderForUser(
         });
         if (!orderWithItems) return;
 
-        // The admin alert below must go out even if the customer email fails.
         try {
           if (userId) {
             const user = await prisma.user.findUnique({ where: { id: userId } });
@@ -548,30 +555,6 @@ export async function createOrderForUser(
           }
         } catch (customerEmailErr) {
           console.error('Order confirmation email failed:', customerEmailErr);
-        }
-
-        // Notify Admins of the new order
-        try {
-          const { notifyAdminNewOrder } = await import('@/lib/admin-registration-alerts');
-          const customerName = resolvedAddress.fullName || 'Customer';
-          const customerEmail = userId
-            ? (await prisma.user.findUnique({ where: { id: userId }, select: { email: true } }))
-                ?.email ||
-              guestEmail ||
-              'Unknown'
-            : guestEmail || 'Guest';
-
-          await notifyAdminNewOrder({
-            orderId: order.id,
-            totalAmount: order.totalAmount,
-            paymentMethod: order.paymentMethod,
-            customerName,
-            customerEmail,
-            itemCount: orderWithItems.items?.length || 0,
-            shippingAddress: `${resolvedAddress.street || ''}, ${resolvedAddress.city || ''}`,
-          });
-        } catch (adminAlertErr) {
-          console.error('Failed to notify admin of new order:', adminAlertErr);
         }
 
         // Sellers hear about it now for cash on delivery; prepaid orders wait for payment.

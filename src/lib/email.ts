@@ -127,6 +127,11 @@ export async function sendEmailDetailed(options: EmailOptions): Promise<SendResu
         host: smtpHost,
         port: smtpPort,
         secure: smtpPort === 465,
+        // Without these, a mail server that stops answering holds the send for
+        // up to 10 minutes, and every email queued behind it waits too.
+        connectionTimeout: 15_000,
+        greetingTimeout: 15_000,
+        socketTimeout: 30_000,
         auth: smtpUser
           ? {
               user: smtpUser,

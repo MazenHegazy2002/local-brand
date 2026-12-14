@@ -426,6 +426,8 @@ model Order {
   // A Purchase is sent once, when the order is paid or delivered.
   adTrackingContext String? @db.Text // JSON
   purchaseTrackedAt DateTime?
+  // When the admins were emailed about this order; empty means the alert is still owed.
+  adminAlertedAt    DateTime?
 
   user        User?           @relation(fields: [userId], references: [id])
   coupon      Coupon?         @relation(fields: [couponId], references: [id])
@@ -440,6 +442,7 @@ model Order {
   @@index([paymentStatus])
   @@index([createdAt])
   @@index([source])
+  @@index([adminAlertedAt, createdAt])
 }
 
 model OrderItem {

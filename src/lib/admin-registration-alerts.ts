@@ -53,8 +53,11 @@ export async function getAdminRecipientEmails(): Promise<string[]> {
   return Array.from(new Set([...DEFAULT_ADMIN_EMAILS, ...extra]));
 }
 
-/** Sends one admin alert and logs why it failed, instead of failing silently. */
-async function sendToAdmin(to: string, subject: string, html: string): Promise<void> {
+/**
+ * Sends one admin alert and logs why it failed, instead of failing silently.
+ * Returns whether it was sent.
+ */
+async function sendToAdmin(to: string, subject: string, html: string): Promise<boolean> {
   try {
     const result = await sendEmailDetailed({ to, subject, html });
     if (!result.ok) {
@@ -62,8 +65,10 @@ async function sendToAdmin(to: string, subject: string, html: string): Promise<v
         `[admin-alerts] "${subject}" to ${to} not sent via ${result.provider}: ${result.error}`
       );
     }
+    return result.ok;
   } catch (err) {
     console.error(`[admin-alerts] "${subject}" to ${to} failed:`, err);
+    return false;
   }
 }
 
@@ -515,17 +520,18 @@ export function generateAdminNewOrderEmailHtml(
   return { subject, html };
 }
 
-export async function notifyAdminNewOrder(params: NewOrderAlertParams): Promise<void> {
+/** Returns true when the alert reached at least one admin address. Never throws. */
+export async function notifyAdminNewOrder(params: NewOrderAlertParams): Promise<boolean> {
   try {
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://brandyy.shop';
     const { subject, html } = generateAdminNewOrderEmailHtml(params, appUrl);
     const recipients = await getAdminRecipientEmails();
 
-    const emailPromises = recipients.map(to => sendToAdmin(to, subject, html));
-
-    await Promise.allSettled(emailPromises);
+    const results = await Promise.all(recipients.map(to => sendToAdmin(to, subject, html)));
+    return results.some(Boolean);
   } catch (err) {
     console.error('[admin-alerts] Error notifying admin of new order:', err);
+    return false;
   }
 }
 
