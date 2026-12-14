@@ -31,11 +31,24 @@ import type { Metadata } from 'next';
 
 export const dynamic = 'force-dynamic';
 
-const getProduct = cache(async (id: string) => {
+// Next.js can hand the page a still-encoded param for non-ASCII slugs
+// (Arabic product links from the Meta catalog arrive as %D8%A8...), while
+// metadata may get the decoded form. Match both so the product is found either way.
+function decodeParam(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+const getProduct = cache(async (rawId: string) => {
+  const id = decodeParam(rawId);
+  const slugs = Array.from(new Set([id, rawId, id.normalize('NFC')]));
   try {
     return await prisma.product.findFirst({
       where: {
-        OR: [{ id }, { slug: id }],
+        OR: [{ id }, { slug: { in: slugs } }],
       },
       include: {
         images: true,
