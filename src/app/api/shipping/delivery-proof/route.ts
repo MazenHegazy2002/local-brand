@@ -119,6 +119,10 @@ export async function POST(req: Request) {
       }
     });
 
+    // Reports the order to ad networks if this delivery finished it.
+    const { reportPurchaseOnce } = await import('@/lib/server-events');
+    void reportPurchaseOnce(orderItem.orderId);
+
     // Best-effort delivery email to buyer
     if (orderItem.order.userId) {
       const user = await prisma.user.findUnique({ where: { id: orderItem.order.userId } });

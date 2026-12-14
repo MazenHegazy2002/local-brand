@@ -179,6 +179,8 @@ export async function POST(req: Request) {
         });
         const { notifySellersOfOrder } = await import('@/lib/seller-order-alerts');
         void notifySellersOfOrder(result.orderId);
+        const { reportPurchaseOnce } = await import('@/lib/server-events');
+        void reportPurchaseOnce(result.orderId);
       } catch (e: any) {
         // Unique constraint violation (race condition backup check)
         if (e.code === 'P2002') {

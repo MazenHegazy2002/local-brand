@@ -123,6 +123,12 @@ export async function runStatusSideEffects(order: Order, status: OrderStatus) {
       .catch(err => console.error('[order-status] Failed to mark COD order paid:', err));
   }
 
+  // Delivered is a sale: report it to ad networks as a purchase, once.
+  if (status === OrderStatus.DELIVERED) {
+    const { reportPurchaseOnce } = await import('@/lib/server-events');
+    void reportPurchaseOnce(order.id);
+  }
+
   if (status === OrderStatus.DELIVERED && order.userId) {
     try {
       const loyaltyMod = await import('@/app/actions/loyalty');

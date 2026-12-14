@@ -190,6 +190,12 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       void notifySellersOfOrder(id);
     }
 
+    // A paid or delivered order is reported to ad networks as a purchase, once.
+    if (data.paymentStatus || data.status) {
+      const { reportPurchaseOnce } = await import('@/lib/server-events');
+      void reportPurchaseOnce(id);
+    }
+
     return NextResponse.json({ message: 'Order updated', order: updated }, { status: 200 });
   } catch (err) {
     console.error('[admin/orders] PATCH error:', err);

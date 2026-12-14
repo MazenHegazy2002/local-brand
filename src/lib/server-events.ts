@@ -244,3 +244,95 @@ export async function dispatchServerPurchaseEvents(payload: ServerPurchasePayloa
     console.error('Error dispatching server purchase events:', err);
   }
 }
+
+type BrowserContext = Pick<ServerPurchasePayload, 'fbp' | 'fbc' | 'clientIp' | 'userAgent'>;
+
+/** Saved on the order at checkout, read back when the Purchase is reported. */
+export function serializeBrowserContext(ctx: BrowserContext): string | null {
+  return ctx && Object.keys(ctx).length > 0 ? JSON.stringify(ctx) : null;
+}
+
+function parseBrowserContext(raw: string | null | undefined): BrowserContext {
+  if (!raw) return {};
+  try {
+    const ctx = JSON.parse(raw) as BrowserContext;
+    return {
+      fbp: ctx.fbp || null,
+      fbc: ctx.fbc || null,
+      clientIp: ctx.clientIp || null,
+      userAgent: ctx.userAgent || null,
+    };
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Reports a website order to Meta (Conversions API) and TikTok (Events API)
+ * as a Purchase, once, when it is actually a sale: paid, or delivered.
+ *
+ * Placing an order is not a purchase: cash on delivery can be refused at the
+ * door, Fawry references expire unpaid, and InstaPay / Vodafone Cash transfers
+ * wait for confirmation. Call this after any change that can mark an order
+ * PAID or DELIVERED; it does nothing for other orders, for orders already
+ * reported, for cancelled or returned orders, and for orders staff entered by
+ * hand. Never throws.
+ */
+export async function reportPurchaseOnce(orderId: string): Promise<boolean> {
+  try {
+    const { prisma } = await import('@/lib/prisma');
+
+    // Claim the order first, so two callbacks at once can't both send it.
+    const claimed = await prisma.order.updateMany({
+      where: {
+        id: orderId,
+        purchaseTrackedAt: null,
+        source: 'WEBSITE',
+        status: { notIn: ['CANCELLED', 'RETURNED'] },
+        OR: [{ paymentStatus: 'PAID' }, { status: 'DELIVERED' }],
+      },
+      data: { purchaseTrackedAt: new Date() },
+    });
+    if (claimed.count !== 1) return false;
+
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        user: { select: { email: true } },
+        items: {
+          include: {
+            variant: { select: { product: { select: { id: true, slug: true } } } },
+          },
+        },
+      },
+    });
+    if (!order) return false;
+
+    let phone: string | undefined;
+    try {
+      phone = JSON.parse(order.shippingAddressSnapshot)?.phone || undefined;
+    } catch {}
+
+    const { metaContentId } = await import('@/lib/meta-content-id');
+    await dispatchServerPurchaseEvents({
+      orderId: order.id,
+      totalAmount: order.totalAmount,
+      currency: 'EGP',
+      customerEmail: order.user?.email || order.guestEmail || undefined,
+      customerPhone: phone,
+      ...parseBrowserContext(order.adTrackingContext),
+      items: order.items
+        .filter(i => !['CANCELLED', 'RETURNED', 'REFUNDED'].includes(i.status))
+        .map(i => ({
+          // Same ID as the catalog feed and the browser pixel events.
+          id: i.variant?.product ? metaContentId(i.variant.product) : i.variantId,
+          price: i.priceAtPurchase,
+          quantity: i.quantity,
+        })),
+    });
+    return true;
+  } catch (err) {
+    console.error('Failed to report purchase to ad networks:', err);
+    return false;
+  }
+}
