@@ -421,6 +421,12 @@ model Order {
   // for orders delivered before this field was added.
   deliveredAt DateTime?
 
+  // Meta Conversions API: the buyer's browser details (_fbp, _fbc, IP, browser)
+  // saved at checkout, and when the order was reported to Meta as a Purchase.
+  // A Purchase is sent once, when the order is paid or delivered.
+  adTrackingContext String? @db.Text // JSON
+  purchaseTrackedAt DateTime?
+
   user        User?           @relation(fields: [userId], references: [id])
   coupon      Coupon?         @relation(fields: [couponId], references: [id])
   items       OrderItem[]

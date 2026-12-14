@@ -164,6 +164,8 @@ export async function POST(req: Request) {
         } catch (err) {
           console.error('[tracking-webhook] Failed to confirm affiliate commission:', err);
         }
+        const { reportPurchaseOnce } = await import('@/lib/server-events');
+        void reportPurchaseOnce(orderId);
       }
     }
 

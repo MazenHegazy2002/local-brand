@@ -188,6 +188,8 @@ export async function POST(req: Request) {
         });
         const { notifySellersOfOrder } = await import('@/lib/seller-order-alerts');
         void notifySellersOfOrder(result.orderId);
+        const { reportPurchaseOnce } = await import('@/lib/server-events');
+        void reportPurchaseOnce(result.orderId);
       } else {
         console.error('[stripe webhook] createOrder failed for', idempotencyKey, result.error);
         if (loggedRowId) {

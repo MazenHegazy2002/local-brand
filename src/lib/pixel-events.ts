@@ -233,11 +233,14 @@ export function trackPurchase(order: TrackOrderData, eventId?: string) {
   const dedupId = eventId || order.id;
 
   try {
-    // Meta Pixel (uses eventID parameter for deduplication with CAPI)
+    // Meta Pixel: placing an order is not a sale yet (cash on delivery can be
+    // refused, Fawry and transfers can go unpaid), so the browser sends a custom
+    // OrderPlaced event. The server reports the Purchase once the order is paid
+    // or delivered (reportPurchaseOnce in server-events.ts).
     if (window.fbq) {
       window.fbq(
-        'track',
-        'Purchase',
+        'trackCustom',
+        'OrderPlaced',
         {
           content_ids: contentIds,
           contents: items.map(i => ({ id: i.id, quantity: i.quantity || 1, item_price: i.price })),

@@ -598,49 +598,23 @@ export async function createOrderForUser(
         }
       })();
 
-    // Best-effort Server-Side Purchase Event (Meta CAPI & TikTok Events API for COD & Online)
-    // Read the buyer's browser details now, while the request is still in scope.
-    const browserContext = opts.manual
-      ? {}
-      : await (await import('@/lib/server-events')).readBrowserContext();
-    if (!opts.manual)
-      void (async () => {
-        try {
-          const { dispatchServerPurchaseEvents } = await import('@/lib/server-events');
-          const { metaContentId } = await import('@/lib/meta-content-id');
-          const orderWithItems = await prisma.order.findUnique({
-            where: { id: order.id },
-            include: {
-              items: {
-                include: {
-                  variant: { select: { product: { select: { id: true, slug: true } } } },
-                },
-              },
-            },
-          });
-          const userObj = userId
-            ? await prisma.user.findUnique({ where: { id: userId }, select: { email: true } })
-            : null;
-          const email = userObj?.email || guestEmail || undefined;
-
-          await dispatchServerPurchaseEvents({
-            orderId: order.id,
-            totalAmount: order.totalAmount,
-            currency: 'EGP',
-            customerEmail: email,
-            customerPhone: resolvedAddress.phone,
-            ...browserContext,
-            items: (orderWithItems?.items || []).map(i => ({
-              // Same ID as the catalog feed and the browser pixel events.
-              id: i.variant?.product ? metaContentId(i.variant.product) : i.variantId,
-              price: i.priceAtPurchase,
-              quantity: i.quantity,
-            })),
-          });
-        } catch (capiErr) {
-          console.error('Server purchase event dispatch failed:', capiErr);
+    // Ad networks hear about the purchase once the order is paid or delivered
+    // (reportPurchaseOnce), not now. Save the buyer's browser details while the
+    // request is still in scope, so that later event can still be matched to them.
+    if (!opts.manual) {
+      try {
+        const { readBrowserContext, serializeBrowserContext, reportPurchaseOnce } =
+          await import('@/lib/server-events');
+        const adTrackingContext = serializeBrowserContext(await readBrowserContext());
+        if (adTrackingContext) {
+          await prisma.order.update({ where: { id: order.id }, data: { adTrackingContext } });
         }
-      })();
+        // Covers an order that is already paid when it is created.
+        void reportPurchaseOnce(order.id);
+      } catch (trackingErr) {
+        console.error('Saving ad tracking details failed:', trackingErr);
+      }
+    }
 
     return { success: true, orderId: order.id };
   } catch (error: unknown) {
