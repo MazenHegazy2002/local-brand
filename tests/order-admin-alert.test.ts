@@ -1,19 +1,21 @@
 /**
  * @jest-environment node
  */
-import { describe, it, expect, beforeEach, jest } from '@jest/globals';
+import { describe, it, expect, beforeEach } from '@jest/globals';
 
 jest.mock('@/lib/admin-registration-alerts', () => ({ notifyAdminNewOrder: jest.fn() }));
 
 import { prisma } from '@/lib/prisma';
-import { notifyAdminNewOrder } from '@/lib/admin-registration-alerts';
 import { sendOrderAdminAlertOnce, sendMissedOrderAdminAlerts } from '@/lib/order-admin-alert';
 
 type MockFn = jest.Mock<any>;
 const order = (prisma as unknown as {
   order: { findUnique: MockFn; findMany: MockFn; updateMany: MockFn };
 }).order;
-const notify = notifyAdminNewOrder as unknown as MockFn;
+// Read the mock from the registry, so it is the same function the module under test gets.
+const notify = jest.requireMock<{ notifyAdminNewOrder: MockFn }>(
+  '@/lib/admin-registration-alerts'
+).notifyAdminNewOrder;
 
 const pending = {
   id: 'order-1',
@@ -81,7 +83,10 @@ describe('sendMissedOrderAdminAlerts', () => {
     notify.mockResolvedValue(true);
 
     await expect(sendMissedOrderAdminAlerts({ startedAt })).resolves.toBe(1);
-    const where = order.findMany.mock.calls[0][0].where;
+    const [args] = order.findMany.mock.calls[0] as [
+      { where: { adminAlertedAt: null; createdAt: { lt: Date } } },
+    ];
+    const where = args.where;
     expect(where.adminAlertedAt).toBeNull();
     expect(where.createdAt.lt).toBe(startedAt);
   });
