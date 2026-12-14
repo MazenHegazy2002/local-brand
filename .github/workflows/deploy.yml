@@ -69,6 +69,13 @@ jobs:
             ghcr.io/${{ steps.repo.outputs.REPO_NAME }}:${{ github.sha }}
           build-args: |
             NEXT_DEPLOYMENT_ID=${{ github.sha }}
+            NEXT_PUBLIC_GA_ID=${{ vars.NEXT_PUBLIC_GA_ID }}
+            NEXT_PUBLIC_GTM_ID=${{ vars.NEXT_PUBLIC_GTM_ID }}
+            NEXT_PUBLIC_META_PIXEL_ID=${{ vars.NEXT_PUBLIC_META_PIXEL_ID }}
+            NEXT_PUBLIC_TIKTOK_PIXEL_ID=${{ vars.NEXT_PUBLIC_TIKTOK_PIXEL_ID }}
+            NEXT_PUBLIC_SNAPCHAT_PIXEL_ID=${{ vars.NEXT_PUBLIC_SNAPCHAT_PIXEL_ID }}
+            NEXT_PUBLIC_CLARITY_ID=${{ vars.NEXT_PUBLIC_CLARITY_ID }}
+            NEXT_PUBLIC_HOTJAR_ID=${{ vars.NEXT_PUBLIC_HOTJAR_ID }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

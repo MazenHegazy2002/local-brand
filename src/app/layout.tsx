@@ -190,8 +190,8 @@ export default async function RootLayout({
   // all images via the same-origin /_next/image proxy.
   const preconnectHosts: string[] = [];
   if (process.env.SENTRY_DSN) preconnectHosts.push('https://o0.ingest.sentry.io');
-  if (process.env.NEXT_PUBLIC_GA_ID)
-    preconnectHosts.push('https://www.google-analytics.com', 'https://www.googletagmanager.com');
+  // GA4 always loads: Plugins.tsx falls back to the store's own measurement ID.
+  preconnectHosts.push('https://www.google-analytics.com', 'https://www.googletagmanager.com');
   if (process.env.NEXT_PUBLIC_CRISP_WEBSITE_ID) preconnectHosts.push('https://client.crisp.chat');
   if (process.env.NEXT_PUBLIC_HOTJAR_ID) preconnectHosts.push('https://static.hotjar.com');
 

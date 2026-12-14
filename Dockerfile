@@ -22,6 +22,25 @@ ENV BANK_ACCOUNT_SECRET="0000000000000000000000000000000000000000000000000000000
 # Server Actions that no longer exist ("Server Action ... was not found").
 ARG NEXT_DEPLOYMENT_ID
 ENV NEXT_DEPLOYMENT_ID=$NEXT_DEPLOYMENT_ID
+# Tracking tag IDs. Next.js writes NEXT_PUBLIC_* values into the browser
+# code at build time, so they have to be set here: setting them only on the
+# server when the container starts is too late and the tags stay off.
+# Leave one empty and that tag simply doesn't load (Meta falls back to its
+# built-in pixel ID).
+ARG NEXT_PUBLIC_GA_ID=""
+ARG NEXT_PUBLIC_GTM_ID=""
+ARG NEXT_PUBLIC_META_PIXEL_ID=""
+ARG NEXT_PUBLIC_TIKTOK_PIXEL_ID=""
+ARG NEXT_PUBLIC_SNAPCHAT_PIXEL_ID=""
+ARG NEXT_PUBLIC_CLARITY_ID=""
+ARG NEXT_PUBLIC_HOTJAR_ID=""
+ENV NEXT_PUBLIC_GA_ID=$NEXT_PUBLIC_GA_ID \
+    NEXT_PUBLIC_GTM_ID=$NEXT_PUBLIC_GTM_ID \
+    NEXT_PUBLIC_META_PIXEL_ID=$NEXT_PUBLIC_META_PIXEL_ID \
+    NEXT_PUBLIC_TIKTOK_PIXEL_ID=$NEXT_PUBLIC_TIKTOK_PIXEL_ID \
+    NEXT_PUBLIC_SNAPCHAT_PIXEL_ID=$NEXT_PUBLIC_SNAPCHAT_PIXEL_ID \
+    NEXT_PUBLIC_CLARITY_ID=$NEXT_PUBLIC_CLARITY_ID \
+    NEXT_PUBLIC_HOTJAR_ID=$NEXT_PUBLIC_HOTJAR_ID
 RUN npx prisma generate
 RUN npm run build
 

@@ -63,7 +63,7 @@ export default function Plugins() {
   };
 
   // Core analytics & support
-  const gaId = process.env.NEXT_PUBLIC_GA_ID;
+  const gaId = process.env.NEXT_PUBLIC_GA_ID || 'G-KH18FRBE0Y';
   const gtmId = process.env.NEXT_PUBLIC_GTM_ID;
   const crispId = process.env.NEXT_PUBLIC_CRISP_WEBSITE_ID;
   const hotjarId = process.env.NEXT_PUBLIC_HOTJAR_ID;

@@ -62,8 +62,14 @@ Workflow when changing `schema.prisma`:
 
 `src/components/Plugins.tsx` is mounted once in the root layout. Each plugin
 only renders if its `NEXT_PUBLIC_*` env var is set, so flipping one on is just
-a matter of adding the env var to your deployment (`.env`, Vercel, Docker,
-etc.) and redeploying.
+a matter of adding the env var to your deployment and redeploying.
+
+`NEXT_PUBLIC_*` values are baked into the browser code at build time. For the
+production VPS the Docker image is built in GitHub Actions, so the tracking
+IDs (GA, GTM, Meta, TikTok, Snapchat, Clarity, Hotjar) go in GitHub as
+repository **variables** (Settings → Secrets and variables → Actions →
+Variables), named exactly like the env var. Putting them only in the VPS
+`.env` does nothing, because the container starts after the build.
 
 The CSP allowlist in `src/proxy.ts` already covers all the plugin hosts
 below; no CSP tweaks are needed when you enable a new one.
