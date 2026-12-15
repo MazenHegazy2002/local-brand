@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { redis } from '@/lib/redis';
 import { version } from '@/../package.json';
+import { getEmailStatus } from '@/lib/email';
+import { getEmailSelfTest } from '@/lib/email-self-test';
 
 // Liveness + dependency probe. Returns 200 when DB, Redis, and the
 // configured image host are all reachable, otherwise 503. The storage check
@@ -63,6 +65,11 @@ export async function GET() {
     checks.storage = 'unconfigured';
   }
 
+  // Email does not change the status code: a mail problem must not make the
+  // load balancer or deploy health check treat the store as down. Only short
+  // failure codes and times are shown, never addresses, hosts or passwords.
+  const email = { selfTest: getEmailSelfTest(), ...getEmailStatus() };
+
   const status = checks.status === 'ok' ? 200 : 503;
-  return NextResponse.json(checks, { status });
+  return NextResponse.json({ ...checks, email }, { status });
 }
