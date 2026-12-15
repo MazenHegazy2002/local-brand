@@ -151,6 +151,11 @@ export async function PATCH(req: Request) {
           });
         }
       }
+      // The GET masks secrets as "••• 1234". Refuse to save that mask (or a
+      // mask with typing appended) over the real secret.
+      if (def.sensitive && typeof u.value === 'string' && u.value.trim().startsWith('•••')) {
+        failures.push({ key: u.key, reason: 'Clear the field and paste the full value' });
+      }
       if (def.type === 'json') {
         // Already an object, or a JSON-parseable string.
         if (typeof u.value === 'string') {
