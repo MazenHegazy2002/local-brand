@@ -165,6 +165,42 @@ export async function sendMetaCapiPurchaseEvent(payload: ServerPurchasePayload):
   }
 }
 
+export type MetaTokenStatus = 'ok' | 'missing' | 'invalid' | 'unreachable';
+
+/**
+ * Asks Meta whether the Conversions API token can read the pixel, without sending
+ * any event. Used by the admin Health tab. A missing token makes purchase reports
+ * skip silently, so this is the only place that shows it. Never returns the token.
+ */
+export async function checkMetaConversionsToken(): Promise<{
+  status: MetaTokenStatus;
+  message?: string;
+}> {
+  const pixelId =
+    process.env.NEXT_PUBLIC_META_PIXEL_ID || process.env.META_PIXEL_ID || '1150111797667939';
+  const accessToken = process.env.META_CONVERSIONS_API_TOKEN || process.env.FB_ACCESS_TOKEN;
+  if (!accessToken || !accessToken.trim()) return { status: 'missing' };
+
+  try {
+    const res = await fetch(`https://graph.facebook.com/v19.0/${pixelId}?fields=id,name`, {
+      headers: { Authorization: `Bearer ${accessToken.trim()}` },
+      signal: AbortSignal.timeout(8000),
+      cache: 'no-store',
+    });
+    if (res.ok) return { status: 'ok' };
+    let message: string | undefined;
+    try {
+      const body = (await res.json()) as { error?: { message?: string } };
+      message = body?.error?.message?.split(accessToken.trim()).join('[token]').slice(0, 200);
+    } catch {
+      /* no JSON body */
+    }
+    return { status: 'invalid', message };
+  } catch {
+    return { status: 'unreachable' };
+  }
+}
+
 /**
  * Send Purchase event to TikTok Events API
  */

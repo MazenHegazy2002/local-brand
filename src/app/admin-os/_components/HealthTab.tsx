@@ -8,7 +8,16 @@ interface Service {
   latencyMs?: number;
   configured?: number;
   detail?: Record<string, boolean>;
+  status?: string;
+  message?: string;
 }
+
+const META_TOKEN_TEXT: Record<string, string> = {
+  ok: 'Working',
+  missing: 'Token not set',
+  invalid: 'Token rejected by Meta',
+  unreachable: 'Could not reach Meta',
+};
 
 interface HealthData {
   timestamp: string;
@@ -17,6 +26,7 @@ interface HealthData {
     redis: Service;
     email: Service;
     paymentGateways: Service;
+    metaConversions?: Service;
   };
   metrics: {
     pluginTestFailures: number;
@@ -228,6 +238,23 @@ export default function HealthTab() {
                   <strong>Node Environment</strong>
                   <span className="font-mono text-xs uppercase">{data.env.nodeEnv}</span>
                 </div>
+                {data.services.metaConversions && (
+                  <div className="meta-item">
+                    <strong>Meta purchase tracking (Conversions API)</strong>
+                    <div className="gateways-badges">
+                      <span
+                        className={`gateway-badge ${data.services.metaConversions.ok ? 'ok' : 'bad'}`}
+                      >
+                        {META_TOKEN_TEXT[data.services.metaConversions.status || ''] || 'Unknown'}
+                      </span>
+                    </div>
+                    {data.services.metaConversions.message && (
+                      <span className="text-[11px] text-rose-700">
+                        {data.services.metaConversions.message}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="meta-item">
                   <strong>Payment Gateways</strong>
                   <div className="gateways-badges">
@@ -431,6 +458,11 @@ export default function HealthTab() {
           background: #dcfce7;
           color: #15803d;
           border: 1px solid #bbf7d0;
+        }
+        .gateway-badge.bad {
+          background: #ffe4e6;
+          color: #be123c;
+          border: 1px solid #fecdd3;
         }
         .gateway-badge.off {
           background: #f1f5f9;
