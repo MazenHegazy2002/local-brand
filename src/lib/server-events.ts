@@ -67,12 +67,29 @@ export async function readBrowserContext(): Promise<
 }
 
 /**
+ * The Meta Conversions API token. The one saved in Admin OS → Settings → Plugins /
+ * Tracking wins, so the admin can set or replace it without touching the server;
+ * the server's environment is the fallback. Never log or return this value.
+ */
+export async function getMetaConversionsToken(): Promise<string | null> {
+  try {
+    const { getSetting } = await import('@/lib/admin-settings-registry');
+    const saved = await getSetting<string>('META_CONVERSIONS_API_TOKEN');
+    if (typeof saved === 'string' && saved.trim()) return saved.trim();
+  } catch {
+    /* settings unavailable: fall back to the environment */
+  }
+  const fromEnv = process.env.META_CONVERSIONS_API_TOKEN || process.env.FB_ACCESS_TOKEN;
+  return fromEnv && fromEnv.trim() ? fromEnv.trim() : null;
+}
+
+/**
  * Send Purchase event to Meta Conversions API (CAPI)
  */
 export async function sendMetaCapiPurchaseEvent(payload: ServerPurchasePayload): Promise<boolean> {
   const pixelId =
     process.env.NEXT_PUBLIC_META_PIXEL_ID || process.env.META_PIXEL_ID || '1150111797667939';
-  const accessToken = process.env.META_CONVERSIONS_API_TOKEN || process.env.FB_ACCESS_TOKEN;
+  const accessToken = await getMetaConversionsToken();
   const testEventCode = process.env.META_TEST_EVENT_CODE;
 
   if (!pixelId || !accessToken) {
@@ -178,12 +195,12 @@ export async function checkMetaConversionsToken(): Promise<{
 }> {
   const pixelId =
     process.env.NEXT_PUBLIC_META_PIXEL_ID || process.env.META_PIXEL_ID || '1150111797667939';
-  const accessToken = process.env.META_CONVERSIONS_API_TOKEN || process.env.FB_ACCESS_TOKEN;
-  if (!accessToken || !accessToken.trim()) return { status: 'missing' };
+  const accessToken = await getMetaConversionsToken();
+  if (!accessToken) return { status: 'missing' };
 
   try {
     const res = await fetch(`https://graph.facebook.com/v19.0/${pixelId}?fields=id,name`, {
-      headers: { Authorization: `Bearer ${accessToken.trim()}` },
+      headers: { Authorization: `Bearer ${accessToken}` },
       signal: AbortSignal.timeout(8000),
       cache: 'no-store',
     });
@@ -191,7 +208,7 @@ export async function checkMetaConversionsToken(): Promise<{
     let message: string | undefined;
     try {
       const body = (await res.json()) as { error?: { message?: string } };
-      message = body?.error?.message?.split(accessToken.trim()).join('[token]').slice(0, 200);
+      message = body?.error?.message?.split(accessToken).join('[token]').slice(0, 200);
     } catch {
       /* no JSON body */
     }

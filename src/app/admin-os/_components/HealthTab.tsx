@@ -14,7 +14,7 @@ interface Service {
 
 const META_TOKEN_TEXT: Record<string, string> = {
   ok: 'Working',
-  missing: 'Token not set',
+  missing: 'Token not set: add it in Settings, Plugins / Tracking',
   invalid: 'Token rejected by Meta',
   unreachable: 'Could not reach Meta',
 };

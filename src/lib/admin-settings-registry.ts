@@ -761,6 +761,16 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     exposeToClient: true,
   },
   {
+    key: 'META_CONVERSIONS_API_TOKEN',
+    category: 'plugins',
+    type: 'secret',
+    label: 'Meta Conversions API access token',
+    defaultValue: '',
+    sensitive: true,
+    description:
+      'Lets the server tell Meta about paid or delivered orders. Get it in Events Manager: your pixel, Settings, Conversions API, Generate access token. Overrides the token in the server environment. System Health shows whether Meta accepts it.',
+  },
+  {
     key: 'TIKTOK_PIXEL_ID',
     category: 'plugins',
     type: 'text',
@@ -1745,7 +1755,7 @@ export async function setSetting(key: string, value: unknown, adminId?: string):
         targetId: key,
         details: JSON.stringify({
           key,
-          before,
+          before: def.sensitive && before ? '***' : before,
           after: def.sensitive ? '***' : serialized,
         }),
       },
