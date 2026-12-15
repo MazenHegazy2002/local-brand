@@ -14,6 +14,37 @@ export interface SendResult {
   ok: boolean;
   provider: 'smtp' | 'resend' | 'none';
   error?: string;
+  /** Short failure code, such as ETIMEDOUT, EAUTH, ECONNREFUSED or 550. */
+  code?: string;
+}
+
+/** What happened to the last emails this server tried to send (shown on /api/health). */
+export interface EmailStatus {
+  lastOkAt?: string;
+  lastOkProvider?: string;
+  lastFailAt?: string;
+  lastFailProvider?: string;
+  lastFailCode?: string;
+}
+
+const statusStore = globalThis as unknown as { __brandyyEmailStatus?: EmailStatus };
+
+export function getEmailStatus(): EmailStatus {
+  return { ...(statusStore.__brandyyEmailStatus || {}) };
+}
+
+/** A short, safe code for an email failure: no addresses, hosts or passwords. */
+export function emailErrorCode(err: unknown): string {
+  const e = err as { code?: string; responseCode?: number; message?: string };
+  if (e?.responseCode) return String(e.responseCode);
+  if (e?.code) return String(e.code);
+  const m = String(e?.message || '');
+  if (/timeout|timed out/i.test(m)) return 'ETIMEDOUT';
+  if (/greeting/i.test(m)) return 'EGREETING';
+  if (/auth|login|credentials/i.test(m)) return 'EAUTH';
+  if (/refused/i.test(m)) return 'ECONNREFUSED';
+  if (/not found|ENOTFOUND|getaddrinfo/i.test(m)) return 'EDNS';
+  return 'UNKNOWN';
 }
 
 /**
@@ -62,6 +93,21 @@ export async function sendEmail(options: EmailOptions): Promise<boolean> {
 
 /** Same as sendEmail, but says which provider was used and why it failed. */
 export async function sendEmailDetailed(options: EmailOptions): Promise<SendResult> {
+  const result = await sendEmailDetailedInner(options);
+  const now = new Date().toISOString();
+  const prev = statusStore.__brandyyEmailStatus || {};
+  statusStore.__brandyyEmailStatus = result.ok
+    ? { ...prev, lastOkAt: now, lastOkProvider: result.provider }
+    : {
+        ...prev,
+        lastFailAt: now,
+        lastFailProvider: result.provider,
+        lastFailCode: result.code || 'UNKNOWN',
+      };
+  return result;
+}
+
+async function sendEmailDetailedInner(options: EmailOptions): Promise<SendResult> {
   const { to, subject } = options;
   const html = withLogo(options.html);
   const text = htmlToText(options.html);
@@ -120,6 +166,7 @@ export async function sendEmailDetailed(options: EmailOptions): Promise<SendResu
   }
 
   let smtpError = '';
+  let smtpCode = '';
   if (provider === 'smtp' && smtpHost) {
     try {
       const nodemailer = await import('nodemailer');
@@ -171,6 +218,7 @@ export async function sendEmailDetailed(options: EmailOptions): Promise<SendResu
       return { ok: true, provider: 'smtp' };
     } catch (err) {
       smtpError = (err as Error).message;
+      smtpCode = emailErrorCode(err);
       console.error('[email] SMTP send failed:', err);
       // Fall through to Resend or fallback below
     }
@@ -191,17 +239,22 @@ export async function sendEmailDetailed(options: EmailOptions): Promise<SendResu
       });
       if (error) {
         console.error('[email] Resend rejected the message:', JSON.stringify(error));
-        return { ok: false, provider: 'resend', error: error.message };
+        return { ok: false, provider: 'resend', error: error.message, code: error.name || 'RESEND' };
       }
       console.log('[email] Resend successfully sent email. ID:', data?.id);
       return { ok: true, provider: 'resend' };
     } catch (err) {
       console.error('[email] Failed to send via Resend:', err);
-      return { ok: false, provider: 'resend', error: (err as Error).message };
+      return {
+        ok: false,
+        provider: 'resend',
+        error: (err as Error).message,
+        code: emailErrorCode(err),
+      };
     }
   }
 
-  if (smtpError) return { ok: false, provider: 'smtp', error: smtpError };
+  if (smtpError) return { ok: false, provider: 'smtp', error: smtpError, code: smtpCode };
 
   // No provider configured. In production that means mail is silently lost, so say so.
   if (process.env.NODE_ENV === 'production') {
@@ -211,6 +264,7 @@ export async function sendEmailDetailed(options: EmailOptions): Promise<SendResu
     return {
       ok: false,
       provider: 'none',
+      code: 'NO_PROVIDER',
       error:
         'No email provider configured. Set Custom SMTP (or a Resend key) in Admin OS → Settings → Email.',
     };
