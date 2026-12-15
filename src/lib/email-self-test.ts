@@ -18,12 +18,24 @@ export function getEmailSelfTest() {
 }
 
 /**
- * About 90 seconds after the server starts, send one short email to the store
- * owner. If it arrives, store mail works; if not, /api/health shows the
- * failure code (for example ETIMEDOUT, EAUTH or ECONNREFUSED) so the cause can
- * be found without logging in to the server.
+ * The mail check is off unless EMAIL_SELF_TEST is set to "on" (or "1"/"true")
+ * in the server's environment. It never runs on Vercel: there every cold start
+ * is a "restart", so it would email the owner again and again.
+ */
+export function emailSelfTestEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.VERCEL) return false;
+  return /^(on|1|true|yes)$/i.test((env.EMAIL_SELF_TEST || '').trim());
+}
+
+/**
+ * When turned on, about 90 seconds after the server starts, send one short
+ * email to the store owner. If it arrives, store mail works; if not,
+ * /api/health shows the failure code (for example ETIMEDOUT, EAUTH or
+ * ECONNREFUSED) so the cause can be found without logging in to the server.
+ * /api/health still shows the last real send result when this is off.
  */
 export function startEmailSelfTest() {
+  if (!emailSelfTestEnabled()) return;
   if (store.__brandyyEmailSelfTestStarted) return;
   store.__brandyyEmailSelfTestStarted = true;
 
