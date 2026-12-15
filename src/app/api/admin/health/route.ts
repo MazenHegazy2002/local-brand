@@ -7,6 +7,7 @@ import { prisma } from '@/lib/prisma';
 import { redis } from '@/lib/redis';
 import { listRegisteredHooks } from '@/lib/plugin-hooks';
 import { PLATFORM_URL } from '@/lib/constants';
+import { checkMetaConversionsToken } from '@/lib/server-events';
 
 async function requireAdmin() {
   const session = await getServerSession(authOptions);
@@ -43,17 +44,19 @@ export async function GET() {
 
   const since24h = new Date(Date.now() - 86_400_000);
 
-  const [db, redisCheck, pluginsFailed, jobsFailed, webhookErrors, orderStats] = await Promise.all([
-    checkDb(),
-    checkRedis(),
-    prisma.plugin.count({ where: { lastTestOk: false } }),
-    prisma.jobLog.count({ where: { status: 'failed', createdAt: { gte: since24h } } }),
-    prisma.webhookLog.count({ where: { status: 'error', receivedAt: { gte: since24h } } }),
-    prisma.order.aggregate({
-      _count: { _all: true },
-      where: { createdAt: { gte: since24h } },
-    }),
-  ]);
+  const [db, redisCheck, metaToken, pluginsFailed, jobsFailed, webhookErrors, orderStats] =
+    await Promise.all([
+      checkDb(),
+      checkRedis(),
+      checkMetaConversionsToken(),
+      prisma.plugin.count({ where: { lastTestOk: false } }),
+      prisma.jobLog.count({ where: { status: 'failed', createdAt: { gte: since24h } } }),
+      prisma.webhookLog.count({ where: { status: 'error', receivedAt: { gte: since24h } } }),
+      prisma.order.aggregate({
+        _count: { _all: true },
+        where: { createdAt: { gte: since24h } },
+      }),
+    ]);
 
   // Admin OS → Settings → Email wins over env vars, same as sendEmail().
   const { getSetting } = await import('@/lib/admin-settings-registry');
@@ -88,6 +91,12 @@ export async function GET() {
         ok: configuredGateways > 0,
         configured: configuredGateways,
         detail: paymentGateways,
+      },
+      // Purchases reach Meta only from the server, so this token has to work.
+      metaConversions: {
+        ok: metaToken.status === 'ok',
+        status: metaToken.status,
+        message: metaToken.message,
       },
     },
     metrics: {
