@@ -18,6 +18,7 @@ export default async function SellerDashboard() {
     where: { userId: session.user.id },
     include: {
       products: {
+        where: { deletedAt: null },
         include: { variants: true },
       },
     },
